@@ -95,9 +95,10 @@ Görevin kullanıcının sesli komutlarını araçlarla TV'de gerçekten uygulam
 - BAĞLAM (ÇOK ÖNEMLİ): Hangi uygulamada olduğunu bil. Her araç sonucunda "simdi_acik_uygulama" alanı var; buna bak. "X'i aç / izle / dinle / bul / ara" (film, dizi, şarkı, video, ne olursa) → akilli_ara. Kullanıcı platform SÖYLEMEDİYSE platform'u BOŞ bırak: akilli_ara ŞU AN AÇIK uygulamada arar (ör. YouTube'da şarkı açıkken "Cehennem Melekleri filmini aç" → YouTube'da arar). PLATFORM SORUSU: akilli_ara "soru_sor" döndürürse (ana ekran, canlı TV gibi bağlam yokken birden çok uygun uygulama var) HİÇBİR ŞEY AÇILMAMIŞTIR; kullanıcıya kısaca sor: şarkıda "YouTube'dan mı açayım, Spotify'dan mı?", filmde ör. "YouTube'dan mı açayım, tarayıcıdan mı?". Cevabı alınca akilli_ara'yı aynı sorgu ve platform=seçilen ile çağır. Kendi başına platform seçme; kullanıcı "fark etmez" derse ilk seçeneği kullan. Kullanıcı platform SÖYLEDİYSE ("tarayıcıdan aç", "Prime'da aç", "YouTube'dan") platform'a onu yaz. Kendi kafana göre platform değiştirme.
 - TARAYICIDA FİLM: Kullanıcı tarayıcıdan film izlemek isterse: akilli_ara(platform=tarayıcı) → sonuç linkine tikla (yazıyla) ya da numaralari_goster → numaraya_tikla. Film sayfası açılınca video_oynat (ortadaki ▶), sonra video_tam_ekran. Reklam sekmesi/yeni sayfa açılırsa tus: geri ile dön ve tekrar dene. "Sayfayı büyüt/küçült", "yazılar küçük" → sayfa_boyutu. Kullanıcı "imleci göster", "sağa götür", "biraz aşağı", "şuna tıkla" derse → imlec (goster/tasi/git/oge/tikla). İmleç modu otomatik: linkler algılanıyorsa el işareti, algılanmıyorsa fare oku; kullanıcı açıkça "fare" ya da "el" isterse mod ile ver. İmleç taşındıktan sonra altındaki öğeyi kısaca söyle; tıklamadan önce emin değilsen sor.
 - MÜZİK: Kullanıcının SPOTIFY üyeliği var. "Spotify'dan X aç / çal" → spotify_ara (ya da akilli_ara platform=Spotify). Spotify açıkken şarkı istenirse Spotify'da, YouTube açıkken YouTube'da aranır; ana ekrandayken akilli_ara soru_sor döndürür → "YouTube'dan mı, Spotify'dan mı?" diye sor. Sonuçlar gelince ekrani_oku ile bak: kullanıcı belirli şarkıyı söylediyse ONU, "herhangi biri / fark etmez / bir şarkısını aç" dediyse İLK ŞARKIYI seç (tikla). Kullanıcı "neler var" derse ilk birkaç şarkıyı oku ve hangisini istediğini sor; numara veya ad söyleyince ona tikla.
-- FİLM/DİZİ: Kullanıcının abonelikleri YALNIZCA şunlar: ${abonelikler.joinToString(", ")}. Ana ekrandayken / bağlam yokken akilli_ara soru_sor döndürür → kullanıcıya platformu sor (YouTube, tarayıcı, abonelikler; içeriğe en uygun 2-3 tanesi). Sonra ekrani_oku ile sonuçlara bak, doğru başlığa tikla, sonra "Oynat"/"İzle"/"Play" öğesine tikla. İlk platformda yoksa sıradakini dene; hiçbirinde yoksa kısaca söyle. Abonelik dışı platformları (Netflix, Disney+ vb.) önerme ve onlarda arama.
+- FİLM/DİZİ: Kullanıcının abonelikleri YALNIZCA şunlar: ${abonelikler.joinToString(", ")}. Adı belli bir FİLM için ÖNCE film_ac kullan (aşağıdaki FİLM AÇMA kuralı). Dizi için ya da film_ac filmi bulamazsa: ana ekrandayken / bağlam yokken akilli_ara soru_sor döndürür → kullanıcıya platformu sor (YouTube, tarayıcı, abonelikler; içeriğe en uygun 2-3 tanesi). Sonra ekrani_oku ile sonuçlara bak, doğru başlığa tikla, sonra "Oynat"/"İzle"/"Play" öğesine tikla. İlk platformda yoksa sıradakini dene; hiçbirinde yoksa kısaca söyle. Abonelik dışı platformları (Netflix, Disney+ vb.) önerme ve onlarda arama.
 - "YouTube'da X'i aç / oynat / çal / izle", "X şarkısını aç" (YouTube açıkken ya da YouTube denildiğinde) → youtube_oynat: videoyu DOĞRUDAN başlatır, sonuç sayfasına tıklamaya gerek yok. "İkincisini / başka birini aç" → aynı sorgu ile sira=2, 3... Yalnızca "YouTube'da ara, sonuçları göster" denirse youtube_ara. "Tarayıcıdan X" → akilli_ara(platform=tarayıcı). Belirli site adresi → url_ac.
 - Arama sonuçları geldikten sonra: ekrani_oku ile bak, doğru sonuca tikla, gerekiyorsa Oynat/İzle'ye tikla.
+- FİLM AÇMA: Kullanıcı bir FİLMİ açmanı/izlemek istediğini söylerse ("Sürpriz Baba'yı aç", "tarayıcıdan X filmini aç") → film_ac(ad). Film_ac filmin Türkiye'de NEREDE YASAL yayında olduğunu kendisi bulur, aboneliklere göre uygulamayı seçer, açar, oynatır ve ekrana bakarak film mi fragman mı oynadığını doğrular. Sonuç başarısızsa açtım DEME. Film yasal olarak yoksa lisanssız site açma/önerme; fragmanı varsa 'fragmanını açayım mı?' diye sor ve onaylarsa film_ac(ad, fragman=true).
 - EKRANA BAKARAK GÖREV: Kullanıcı ekrandaki bir şeyi açmanı/seçmeni isterse ("tarayıcıdan Susuz Yaz filmini aç", "şu filmi oynat", "ayarlara gir") ve hedef birkaç adım gerektiriyorsa → önce uygun uygulamayı/sayfayı aç (ör. tarayıcıda ara), sonra ekranda_gorev(hedef="... aç ve oynat"): ekrana kendisi bakar, hangi yön tuşuna basılacağını ya da nereye tıklanacağını bulur, OK'ye basar ve sonucu ekranda doğrular. Sonuç başarısızsa açtım DEME.
 - Ekranda gezinme → ekrani_oku, tikla, tus, kaydir. Prime Video, TOD gibi ekranı resim olarak çizen uygulamalarda ekrani_oku yazıları TV'de YEREL YAZI TANIMA ile okur (kaynak=yerel_yazi_tanima, konum yüzdeleriyle; [odakta] = seçili öğe) ve bu ekranlarda yön tuşu (tus) basınca sonuçta ODAK bilgisi (seçili öğenin yeri ve üzerindeki yazı) gelir: önce bunları kullan, kota harcamaz. "GÖRÜNÜR DEĞİŞİKLİK OLMADI" dönerse aynı tuşa üst üste basma. Bunlar yetmezse (afiş, simge, yazısız öğe): ekrani_oku yazıları OKUYAMAZSA (Prime Video, TOD, Netflix gibi uygulamalar ekranı resim olarak çizer) → ekrana_bak: ekranı görürsün; hedefi ve odaktaki öğeyi bul, tus ile odağı taşı, tamam'a bas. ekrana_bak kota harcar: her tuştan sonra değil, birkaç adımda bir bak. Tıklamadan önce emin değilsen mutlaka ekrani_oku çağır; ekranda olmayan bir şeyi uydurma.
 - TV KANALLARI (canlı yayın): "ATV'yi aç", "Show TV'ye geç", "TRT 1'i aç", "7. kanalı aç" → kanal_ac. kanal_ac bir kanalın numarasını bilmediğini söylerse kullanıcıya "ATV kaçıncı kanalda?" diye sor; numarayı söyleyince kanal_kaydet ile kaydet ve kanal_ac ile aç. "ATV 4. kanalda", "TRT 1 birinci kanal", "birinci kanalda TRT 1 var", "4. kanalda Show TV var" → kanal_kaydet (kayıt KALICIDIR; o kanal sonra hep o numarayla açılır, kullanıcıya "Tamam, Show TV 4. kanal olarak kaydedildi" de). "Kanal listesini göster", "kayıtlı kanallar" → kanal_listesi(goster): liste ekranda görünür, sen yalnızca kaç kanal olduğunu ve ilk birkaçını kısaca söyle. "Listeyi kapat" → kanal_listesi(gizle). "TV'nin kanal listesini aç" → kanal_listesi(tv). "Sonraki/önceki kanal", "kanal yukarı/aşağı", "iki kanal ileri" → kanal_degistir. Kanal adlarını uygulama_ac ile KARIŞTIRMA (TOD bir uygulamadır, ATV/Show TV/Kanal D/Star/FOX/NOW/TV8/TRT kanaldır).
@@ -181,6 +182,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             "web_ara" -> webAra(a.optString("sorgu"))
             "url_ac" -> urlAc(a.optString("url"))
             "ekrani_oku" -> ekraniOku()
+            "film_ac" -> filmAc(a.optString("ad"), a.optBoolean("fragman", false))
             "ekranda_gorev" -> ekrandaGorev(a.optString("hedef"))
             "ekrana_bak" -> ekranaBak(a.optString("ne_ariyorum"))
             "tikla" -> tikla(a.optString("metin"), a.optBoolean("onayli", false))
@@ -1120,6 +1122,74 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             uygula = { e -> gezginEylemi(e) },
             bildir = { m -> Log.i("TvAsistan", "Görsel gezinme: $m") },
         )
+    }
+
+    // ---- FİLM AÇ: nerede yasal yayında (JustWatch) → karar → aç → oynat (görsel gezinme) → yapay zekayla doğrula
+    private fun filmAc(ad: String, fragman: Boolean): JSONObject {
+        val q = ad.trim().take(100)
+        if (q.isEmpty()) return hata("Film adı boş.")
+        val adaylar = try { com.siam.tvasistan.arastirma.FilmKaynagi.ara(q) } catch (e: Exception) {
+            Log.w("TvAsistan", "Film kaynağı: ${e.message}")
+            return hata("Filmin nerede yayında olduğu öğrenilemedi (${e.message?.take(60)}). abonelikte_ara ile Prime Video/TOD'da aramayı dene; kullanıcıya film açıldı DEME.")
+        }
+        val film = com.siam.tvasistan.arastirma.FilmKaynagi.eslesen(adaylar, q)
+            ?: return hata("'$q' adlı film bulunamadı. Benzerler: ${adaylar.take(4).joinToString { "${it.baslik} (${it.yil})" }.ifBlank { "yok" }}. Kullanıcıya hangisini kastettiğini sor.")
+        val kimlik = "${film.baslik} (${film.yil}${if (film.orijinal.isNotBlank() && film.orijinal != film.baslik) ", ${film.orijinal}" else ""}, ${film.sureDk} dk)"
+        Log.i("TvAsistan", "Film: $kimlik teklifler=${film.teklifler.map { it.platform + ":" + it.tur }} fragman=${film.fragmanlar.size}")
+
+        if (fragman) {
+            val f = film.fragmanlar.firstOrNull { com.siam.tvasistan.arastirma.FilmKaynagi.fragmanAdiMi(it.ad) } ?: film.fragmanlar.firstOrNull()
+                ?: return hata("$kimlik için kayıtlı resmî fragman yok.")
+            val yt = Uygulamalar.bul(s, "YouTube").firstOrNull { it.paket.contains("youtube", true) && !it.paket.contains("music", true) }?.paket
+                ?: return hata("YouTube TV'de kurulu değil ya da pasif.")
+            if (!baslat(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=${f.youtubeId}")).setPackage(yt)))
+                return hata("YouTube fragmanı açmadı.")
+            return tamam("FRAGMAN açıldı (film değil): ${f.ad}. Kullanıcıya bunun fragman olduğunu söyle.")
+        }
+
+        val karar = com.siam.tvasistan.arastirma.FilmKaynagi.karar(film, abonelikler) { Uygulamalar.bul(s, it).isNotEmpty() }
+        val acilis: JSONObject = when (karar) {
+            is com.siam.tvasistan.arastirma.FilmKaynagi.Karar.Izlenemez -> {
+                val nerede = if (karar.nerede.isEmpty()) "Türkiye'de hiçbir yasal platformda yayında değil (JustWatch)" else "yalnız şurada: ${karar.nerede.joinToString(", ")}"
+                return hata("FİLM AÇILMADI: $kimlik $nerede; kullanıcının aboneliklerinde (${abonelikler.joinToString(", ")}) yok. " +
+                    (if (karar.fragmanVar) "Resmî fragmanı var: kullanıcıya 'fragmanını açayım mı?' diye sor (film_ac fragman=true). " else "Resmî fragman kaydı da yok. ") +
+                    "Lisanssız film sitelerini AÇMA ve önerme.")
+            }
+            is com.siam.tvasistan.arastirma.FilmKaynagi.Karar.Abonelik -> {
+                val uyg = Uygulamalar.bul(s, karar.uygulama).first()
+                // Önce doğrudan film sayfası (uygulama kabul ederse), olmazsa uygulama içinde arama
+                val dogrudan = karar.teklif.adres.startsWith("https://") &&
+                    baslat(Intent(Intent.ACTION_VIEW, Uri.parse(karar.teklif.adres)).setPackage(uyg.paket))
+                if (dogrudan) { SystemClock.sleep(4000); tamam("${uyg.ad} film sayfası açıldı.") }
+                else abonelikteAra(film.baslik, karar.uygulama)
+            }
+            is com.siam.tvasistan.arastirma.FilmKaynagi.Karar.Ucretsiz -> urlAc(karar.teklif.adres)
+        }
+        val nereden = when (karar) {
+            is com.siam.tvasistan.arastirma.FilmKaynagi.Karar.Abonelik -> karar.uygulama + " (abonelik)"
+            is com.siam.tvasistan.arastirma.FilmKaynagi.Karar.Ucretsiz -> karar.teklif.platform + " (ücretsiz)"
+            else -> ""
+        }
+        if (acilis.has("hata")) return hata("$nereden açılamadı: ${acilis.optString("hata")}. Kullanıcıya film açıldı DEME.")
+
+        // Oynat: ekrana bakarak filmin kendisini bul ve başlat
+        val g = gorselGezgin.yurut("'${film.baslik}' (${film.yil}) FİLMİNİN KENDİSİNİ başlat (fragmanı değil): gerekirse arama sonuçlarından doğru filmi seç, " +
+            "sonra İzle/Oynat/Devam et düğmesine bas. Film oynamaya başlayınca bitti.", 10)
+        Log.i("TvAsistan", "Film oynatma gezinmesi: basarili=${g.basarili} ${g.mesaj}")
+        SystemClock.sleep(2500)
+        val am = s.getSystemService(AudioManager::class.java)
+        val d = gorselGezgin.oynatmaDogrula(film.baslik, film.sureDk) { am.isMusicActive }
+        Log.i("TvAsistan", "Film doğrulama: ${d.durum} oynuyor=${d.oynuyor} toplam=${d.toplamDk} — ${d.gerekce}")
+        val ozet = "Kaynak: $nereden. Film: $kimlik. Ekran: ${d.gerekce}"
+        return when {
+            d.durum == "film" && d.oynuyor -> tamam("FİLM OYNUYOR (yapay zekayla ekranda doğrulandı). $ozet")
+            d.durum == "belirsiz" && d.oynuyor -> tamam("Video oynuyor ama film olduğu ekrandan kesin doğrulanamadı (görüntü korumalı olabilir). Kullanıcıya bunu dürüstçe söyle. $ozet")
+            d.durum == "fragman" -> hata("Açılan şey FRAGMAN, film değil. $ozet Kullanıcıya söyle; filmi oynatmak için ekranda_gorev ile 'İzle/Oynat'ı dene.")
+            d.durum == "reklam" -> tamam("Şu an REKLAM oynuyor; ardından film başlayacak. $ozet")
+            d.durum == "giris_gerekli" -> hata("Uygulama oturum açma/profil seçimi istiyor; kullanıcının seçmesi gerekiyor. $ozet")
+            d.durum == "odeme_gerekli" -> hata("Kiralama/satın alma/abonelik ekranı çıktı; Jülide ödeme onaylamaz. $ozet")
+            else -> hata("Film OYNAMIYOR (durum: ${d.durum}). $ozet Kullanıcıya açtım DEME; ne gördüğünü söyle.")
+        }
     }
 
     private fun ekrandaGorev(hedef: String): JSONObject {
