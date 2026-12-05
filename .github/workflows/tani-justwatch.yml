@@ -5,11 +5,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          Q='query T($f: TitleFilter!, $country: Country!, $language: Language!, $first: Int!, $o: OfferFilter!) { popularTitles(country: $country, filter: $f, first: $first, sortBy: POPULAR, sortRandomSeed: 0) { edges { node { objectId objectType content(country: $country, language: $language) { title originalTitle originalReleaseYear runtime fullPath clips { externalId provider name } } offers(country: $country, platform: WEB, filter: $o) { monetizationType presentationType standardWebURL package { clearName technicalName } } } } } }'
-          for ad in "Sürpriz Baba" "Babam ve Oğlum" "Eşkıya" "Kuru Otlar Üstüne"; do
-            echo "=== $ad"
-            jq -n --arg q "$Q" --arg s "$ad" '{query:$q, variables:{f:{searchQuery:$s}, country:"TR", language:"tr", first:3, o:{bestOnly:true}}}' \
-             | curl -s -m 20 https://apis.justwatch.com/graphql -H 'content-type: application/json' -H 'user-agent: Mozilla/5.0' --data @- | head -c 3500; echo
-          done
-          echo "=== YT lengthText"
-          curl -s -m 20 -H 'Cookie: CONSENT=YES+cb; SOCS=CAI' -A 'Mozilla/5.0 (Linux; Android 14; Android TV) AppleWebKit/537.36 Chrome/124.0 Safari/537.36' "https://www.youtube.com/results?search_query=S%C3%BCrpriz+Baba+film&hl=tr&gl=TR" | grep -o '"lengthText":{[^}]*}' | head -5
+          curl -s -m 20 -H 'Cookie: CONSENT=YES+cb; SOCS=CAI' -A 'Mozilla/5.0 (Linux; Android 14; Android TV) AppleWebKit/537.36 Chrome/124.0 Safari/537.36' "https://www.youtube.com/results?search_query=S%C3%BCrpriz+Baba+film&hl=tr&gl=TR" > yt.html
+          wc -c yt.html
+          grep -o '"videoRenderer":{"videoId":"[^"]*"' yt.html | head -3
+          grep -o '"lengthText":.\{0,220\}' yt.html | head -4
+          grep -o '"lockupViewModel".\{0,300\}' yt.html | head -2
+          grep -o '"thumbnailOverlayTimeStatusRenderer":.\{0,200\}' yt.html | head -3
