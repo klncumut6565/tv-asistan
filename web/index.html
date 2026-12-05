@@ -84,6 +84,16 @@
   .bag-mod { display: flex; align-items: center; gap: 10px; line-height: 1.35; margin: -4px 4px 14px; font-size: 13px; color: var(--yazi); }
   .bag-mod input { width: 18px; height: 18px; accent-color: #7a3cff; margin: 0; flex: none; }
   .bag-mod .soluk { color: var(--soluk); font-size: 12px; }
+  .fare-ust { display: flex; gap: 8px; align-items: stretch; }
+  .fare-ust .dokunmatik { flex: 1; min-width: 0; }
+  .kaydir-serit { flex: 0 0 56px; height: clamp(190px, 52vw, 230px); border-radius: 18px; touch-action: none; -webkit-user-select: none; user-select: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 10px 0; color: rgba(210,220,255,.8); font-size: 14px;
+    background: linear-gradient(180deg, #1b2b63 0%, #121c45 50%, #1b2b63 100%); border: 1.5px solid rgba(80,140,255,.65);
+    box-shadow: 0 0 14px rgba(60,120,255,.3), inset 0 0 18px rgba(0,0,0,.35); position: relative; overflow: hidden; }
+  .kaydir-serit.basili { border-color: #a78bfa; box-shadow: 0 0 18px rgba(140,90,255,.55); }
+  .kaydir-serit .teker { display: flex; flex-direction: column; gap: 7px; align-items: center; transition: transform .08s linear; }
+  .kaydir-serit .teker i { display: block; width: 26px; height: 3px; border-radius: 2px; background: rgba(170,190,255,.55); }
+  .kaydir-serit .ok-ust, .kaydir-serit .ok-alt { pointer-events: none; }
   .gizli { display: none !important; }
   #karanlik { position: fixed; inset: 0; background: #000; z-index: 50; display: flex; align-items: flex-end;
     justify-content: center; padding-bottom: 40px; color: #333; font-size: 14px; }
@@ -217,9 +227,16 @@
     </div>
     <label class="bag-mod" id="bagModSatir"><input type="checkbox" id="bagMod" checked><span>🔗 Tarayıcıda yön tuşları bağlantıları seçsin<br><span class="soluk">Kapalıysa tarayıcının kendi imleci kullanılır</span></span></label>
     <div id="farePanel" class="gizli">
-      <div id="dokunmatik" class="dokunmatik" aria-label="Fare alanı">
-        <div class="iz" id="fareIz"></div>
-        <div class="ipucu-ic">Parmağınızı kaydırın: imleç hareket eder<br>Dokunun: tıkla · Çift dokunun: çift tık<br>İki parmakla kaydırın: sayfa kayar</div>
+      <div class="fare-ust">
+        <div id="dokunmatik" class="dokunmatik" aria-label="Fare alanı">
+          <div class="iz" id="fareIz"></div>
+          <div class="ipucu-ic">Parmağınızı kaydırın: imleç hareket eder<br>Dokunun: tıkla · Çift dokunun: çift tık<br>Sağdaki şerit: sayfayı kaydırır</div>
+        </div>
+        <div id="kaydirSerit" class="kaydir-serit" role="scrollbar" aria-label="Sayfa kaydırma şeridi (fare tekerleği)">
+          <span class="ok-ust">▲</span>
+          <span class="teker"><i></i><i></i><i></i><i></i><i></i></span>
+          <span class="ok-alt">▼</span>
+        </div>
       </div>
       <label class="fare-hiz">Hassasiyet <input id="fareHiz" type="range" min="15" max="100" step="5" value="45"><span id="fareHizDeger">45%</span></label>
       <div class="fare-tuslar">
@@ -853,6 +870,44 @@
   }
   ped.addEventListener("pointerup", birak);
   ped.addEventListener("pointercancel", birak);
+
+  // ---- KAYDIRMA ŞERİDİ (fare tekerleği gibi): aşağı sürükle = sayfa aşağı iner; üst yarıya dokun = yukarı, alt yarıya = aşağı
+  const serit = $("kaydirSerit"), teker = serit.querySelector(".teker");
+  let seritY = null, seritBas = 0, seritYol = 0, seritBirik = 0, seritZaman = null, tekerKayma = 0;
+  function seritGonder() {
+    seritZaman = null;
+    if (Math.abs(seritBirik) < 0.004) return;
+    fareGonder({ kay: +(-seritBirik).toFixed(4) }); // TV: kay>0 içeriği aşağı çeker (yukarı kaydırır); tekerde aşağı = sayfa aşağı
+    seritBirik = 0;
+  }
+  serit.addEventListener("pointerdown", (e) => {
+    if (!izleKanal) { kanalYok(komutYanit); return; }
+    serit.setPointerCapture && serit.setPointerCapture(e.pointerId);
+    seritY = e.clientY; seritBas = Date.now(); seritYol = 0;
+    serit.classList.add("basili"); e.preventDefault();
+  });
+  serit.addEventListener("pointermove", (e) => {
+    if (seritY === null) return;
+    const dy = e.clientY - seritY; seritY = e.clientY; seritYol += Math.abs(dy);
+    seritBirik += (dy / (serit.clientHeight || 220)) * 0.7;
+    tekerKayma = (tekerKayma + dy) % 10; teker.style.transform = "translateY(" + tekerKayma + "px)";
+    if (!seritZaman) seritZaman = setTimeout(seritGonder, 120);
+    e.preventDefault();
+  });
+  function seritBirak(e) {
+    if (seritY === null) return;
+    serit.classList.remove("basili");
+    const kisa = Date.now() - seritBas < 250 && seritYol < 8;
+    if (kisa) {
+      // Dokunma: tekerleğin bir "tık"ı kadar kaydır
+      const r = serit.getBoundingClientRect();
+      fareGonder({ kay: e.clientY < r.top + r.height / 2 ? 0.18 : -0.18 });
+      if (navigator.vibrate) try { navigator.vibrate(10); } catch (_) {}
+    } else { clearTimeout(seritZaman); seritGonder(); }
+    seritY = null; teker.style.transform = "";
+  }
+  serit.addEventListener("pointerup", seritBirak);
+  serit.addEventListener("pointercancel", seritBirak);
   document.querySelectorAll("[data-fare]").forEach((b) => b.addEventListener("click", () => {
     if (!izleKanal) { kanalYok(komutYanit); return; }
     const t = b.dataset.fare;
