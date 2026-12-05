@@ -121,7 +121,7 @@ object AracTanimi {
                 P("yon", "STRING", "Kaydırma yönü", listOf("asagi", "yukari", "sol", "sag")),
                 P("miktar", "INTEGER", "Kaç adım (1 = biraz, 3 = epey, 5 = çok). Varsayılan 1")
             ), listOf("yon")))
-        .put(fn("arama_sonucu", "TARAYICIDAKİ GOOGLE SONUÇ SAYFASI için: sonuçları sırayla listeler, istenen sıradaki sonucu AÇAR, sonuçlar arasında ileri/geri seçim yapar (seçili sonuç el işaretiyle gösterilir). 'İkinci sonucu aç', 'üçüncüye gir', 'ilk sonuç', 'sonraki sonuç', 'bunu aç' gibi isteklerde tikla YERİNE bunu kullan.",
+        .put(fn("arama_sonucu", "TARAYICIDAKİ GOOGLE SONUÇ SAYFASI için: sonuçları sırayla listeler, istenen sıradaki sonucu AÇAR, sonuçlar arasında ileri/geri seçim yapar (seçili sonuç el işaretiyle gösterilir). 'İkinci sonucu aç', 'üçüncüye gir', 'ilk sonuç', 'ilk seçeneğe tıkla', 'birinci siteyi aç', 'sonraki sonuç', 'bunu aç' gibi isteklerde tikla YERİNE bunu kullan. Tarayıcı sonuç yapısını vermezse sonucu ekran görüntüsünden bulup açar.",
             listOf(
                 P("islem", "STRING", "listele: sonuçları sırayla döndür; ac: 'sira' numaralı sonucu aç; sonraki/onceki: seçimi bir sonuç kaydır; sec: seçili sonucu aç", listOf("listele", "ac", "sonraki", "onceki", "sec")),
                 P("sira", "INTEGER", "Yalnız 'ac' için: kaçıncı sonuç (1 = ilk sonuç; reklamlar sayılmaz)")
