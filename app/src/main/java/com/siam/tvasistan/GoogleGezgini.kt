@@ -66,6 +66,22 @@ class GoogleGezgini(private val s: AccessibilityService) {
             return u
         }
 
+        /** Kök alan adı: "m.tr.wikipedia.org" → "wikipedia.org", "www.ornek.com.tr" → "ornek.com.tr". */
+        fun kokAlan(host: String?): String? {
+            val h = host?.lowercase()?.trim()?.removePrefix("www.")?.trimEnd('.')?.takeIf { it.contains('.') } ?: return null
+            val p = h.split('.')
+            val ikinciSeviye = setOf("com", "net", "org", "gov", "edu", "gen", "bel", "web", "co", "ac", "k12", "biz", "info", "tv")
+            return if (p.size >= 3 && p[p.size - 2] in ikinciSeviye && p.last().length == 2) p.takeLast(3).joinToString(".")
+            else p.takeLast(2).joinToString(".")
+        }
+
+        /** Ekranda görünen adres çubuğu metninden alan adı ("ornek.com/film" → "ornek.com"). Adres değilse null. */
+        fun adrestenHost(metin: String?): String? {
+            val t = metin?.trim()?.takeIf { it.isNotEmpty() && !it.contains(' ') } ?: return null
+            val h = t.substringAfter("://").substringBefore('/').substringBefore('?').substringBefore('#').substringBefore(':').lowercase()
+            return h.takeIf { Regex("^([a-z0-9-]+\\.)+[a-z]{2,}$").matches(it) }
+        }
+
         /** "https://tr.wikipedia.org › wiki › Kemal_Sunal" → "https://tr.wikipedia.org/wiki/Kemal_Sunal". Kesikse null. */
         fun citedenAdres(cite: String?): String? {
             val c = cite?.trim()?.takeIf { SITE.matches(it) } ?: return null
@@ -196,6 +212,36 @@ class GoogleGezgini(private val s: AccessibilityService) {
         sonSerp = serp
         sonTarama = SystemClock.elapsedRealtime()
         return sonuclar
+    }
+
+    /**
+     * Sonuç sayfası yüklenirken erken "sonuç yok" denmesin: sonuçlar görünüp sayısı iki taramada aynı kalana
+     * kadar (sayfa dolmaya devam ederken) aralıklarla yeniden okur. En çok [enCokMs]; sonra ne varsa döner.
+     */
+    fun bekleVeTara(enCokMs: Long = 6000): List<Sonuc> {
+        val bitis = SystemClock.elapsedRealtime() + enCokMs
+        var onceki = -1
+        var deneme = 0
+        while (true) {
+            val l = tara()
+            deneme++
+            if (l.isNotEmpty() && l.size == onceki) {
+                android.util.Log.i("TvAsistan", "Google sonuçları hazır: ${l.size} sonuç, $deneme tarama")
+                return l
+            }
+            if (SystemClock.elapsedRealtime() >= bitis) {
+                android.util.Log.i("TvAsistan", "Google sonuç bekleme süresi doldu: ${l.size} sonuç, $deneme tarama")
+                return l
+            }
+            onceki = l.size
+            SystemClock.sleep(if (l.isEmpty()) 700 else 450)
+        }
+    }
+
+    /** Aynı sonucu (başlığa göre) GÜNCEL taramada bulur: eski düğüme tıklanmasın. */
+    fun guncelHali(o: Sonuc): Sonuc? {
+        val nb = Uygulamalar.normal(o.baslik)
+        return tara().firstOrNull { Uygulamalar.normal(it.baslik) == nb }
     }
 
     fun secimiSifirla() { secili = -1; seciliZamani = 0L }
