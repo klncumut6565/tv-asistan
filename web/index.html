@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1720">
 <title>Jülide Mikrofon</title>
 <link rel="manifest" href="manifest.json">
@@ -22,6 +22,8 @@
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
+  /* Çift dokunmayla yakınlaştırma kapalı (kumanda tuşlarına art arda basılınca sayfa büyümesin) */
+  html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
   body {
     background: radial-gradient(1200px 600px at 50% -10%, #2a1d4a 0%, var(--zemin) 60%);
     color: var(--yazi);
