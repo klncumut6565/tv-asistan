@@ -145,7 +145,12 @@
   .tv-hap { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 6px 12px; border-radius: 999px;
     border: 1px solid rgba(96,128,255,.45); background: rgba(20,28,60,.7); color: var(--yazi); white-space: nowrap; }
   .tv-hap .isik { width: 10px; height: 10px; }
-  .kumanda-orta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .kumanda-orta { display: flex; align-items: center; justify-content: space-between; gap: 8px; container-type: inline-size; }
+  /* Kartın GERÇEK iç genişliğine göre (cqi): yan tuşlar + halka + boşluklar her telefonda kartın içine sığar */
+  @supports (width: 1cqi) {
+    .kumanda-orta > .hap { width: clamp(48px, 19cqi, 74px); height: min(200px, calc(100cqi - 2 * clamp(48px, 19cqi, 74px) - 16px)); min-height: 150px; }
+    .kumanda-orta > .yon-halka { width: min(200px, calc(100cqi - 2 * clamp(48px, 19cqi, 74px) - 16px)); }
+  }
   .kumanda-orta button, .kumanda-alt3 button { -webkit-user-select: none; user-select: none; touch-action: manipulation; }
   .hap { flex: 0 0 auto; width: clamp(58px, 17vw, 74px); height: clamp(170px, 46vw, 200px); display: flex; flex-direction: column;
     border-radius: 999px; overflow: hidden; border: 1.5px solid rgba(80,140,255,.75);
@@ -1006,6 +1011,27 @@
   klavyeAra.addEventListener("click", () => klavyeGonder(true, false));
   klavyeSil.addEventListener("click", () => { klavyeMetin.value = ""; klavyeGonder(false, true); klavyeMetin.focus(); });
 
+  // BASILI TUTMA: ses, kanal ve yön tuşlarında basılı tutunca tekrar (OK/Geri/Ana ekran/Menü tek sefer)
+  const TEKRAR_ARALIK = { ses_artir: 180, ses_azalt: 180, yukari: 300, asagi: 300, sol: 300, sag: 300, kanal_yukari: 700, kanal_asagi: 700 };
+  let tekrarBaslat = null, tekrarZaman = null, tutmaYapildi = false;
+  function tekrarDurdur() { clearTimeout(tekrarBaslat); clearInterval(tekrarZaman); tekrarBaslat = tekrarZaman = null; }
+  document.querySelectorAll("[data-tus]").forEach((b) => {
+    const aralik = TEKRAR_ARALIK[b.dataset.tus];
+    if (!aralik) return;
+    b.addEventListener("pointerdown", () => {
+      tekrarDurdur(); tutmaYapildi = false;
+      tekrarBaslat = setTimeout(() => {
+        tutmaYapildi = true; b.click();               // ilk tekrar (bırakınca gelen tıklama sayılmaz)
+        tekrarZaman = setInterval(() => b.click(), aralik);
+      }, 450);
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach((t) => b.addEventListener(t, tekrarDurdur));
+    b.addEventListener("click", (e) => {
+      // Basılı tutma sonrası parmak kalkınca tarayıcının gönderdiği son tıklamayı yut (fazladan basış olmasın)
+      if (e.isTrusted && tutmaYapildi) { tutmaYapildi = false; e.stopImmediatePropagation(); }
+    }, true);
+  });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) tekrarDurdur(); });
   document.querySelectorAll("[data-tus]").forEach((b) => b.addEventListener("click", () => {
     if (!izleKanal) { kanalYok(komutYanit); return; }
     const id = yeniIslemId();
