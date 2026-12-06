@@ -20,6 +20,8 @@ class MetinKomut(
     private val anahtar: () -> String,
     private val talimat: () -> String,
     private val calistir: (String, JSONObject) -> JSONObject,
+    /** Yazılı modda "ekrana_bak": o anki ekranın JPEG'i (ya da null + neden). Sesli yoldaki gibi görüntü modele gider. */
+    private val ekran: () -> Pair<ByteArray?, String> = { null to "Ekran görüntüsü alınamadı." },
 ) {
     /**
      * basari: true = son eylem aracı başarıyla çalıştı, false = başarısız ya da komut işlenemedi,
@@ -35,13 +37,17 @@ class MetinKomut(
 
     companion object {
         private const val ETIKET = "TvAsistan"
-        private val MODELLER = listOf("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash")
+        // 07.12.2026 gerçek API denemesi: 3.6 Flash, 3.5 Flash-Lite, 2.5 Flash araç + görsel çalışıyor; 3.8 Flash 60 sn'de
+        // cevap vermedi; 2.0 Flash 1 Haziran 2026'da kapatıldı.
+        private val MODELLER = listOf("gemini-3.6-flash", "gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite") // davranış testi: 3.6 14/14, 3.5-lite 13/14
+        private const val GECMIS_TUR = 5
         private const val EN_COK_TUR = 8
         private const val KOTA_BEKLEME_MS = 3 * 3600_000L
         private val JSON = "application/json; charset=utf-8".toMediaType()
         private const val EK_TALIMAT = "\n\nYAZILI KOMUT MODU: Kullanıcı telefondan YAZIYLA komut veriyor; sesli konuşma yok. " +
             "Görevi araçlarla yap; sonra ne yaptığını 1-2 kısa Türkçe cümleyle yaz. Araç başarısız olduysa ya da doğrulanmadıysa " +
-            "'yaptım/açtım' DEME, ne olduğunu dürüstçe yaz. Belirsizse kısa bir soru sor. Ekran görüntüsü bu modda gönderilemez."
+            "'yaptım/açtım' DEME, ne olduğunu dürüstçe yaz. Belirsizse kısa bir soru sor. Ekranı görmen gerekirse ekrana_bak çağır: " +
+            "görüntü araç sonucunun yanında sana gelir. Geçmişteki [Yapılanlar: ...] notları önceki komutlarda gerçekten yapılanlardır."
     }
 
     private val http = OkHttpClient.Builder()
@@ -64,13 +70,20 @@ class MetinKomut(
         val kayitlar = mutableListOf<SozDenetcisi.AracKaydi>()
         koruma.sifirla()
         // 1) Yerel hızlı yol: modeli beklemeden
+        var hizliNot = ""
         HizliKomut.coz(metin)?.let { k ->
-            val r = calistir(k.arac, k.args)
+            val r = try { calistir(k.arac, k.args) } catch (e: Exception) { JSONObject().put("hata", e.message ?: "hata") }
             val hata = r.optString("hata").takeIf { it.isNotEmpty() }
             kayitlar += SozDenetcisi.AracKaydi(k.arac, hata == null, hata)
-            val m = if (hata == null) "✓ " + (r.optString("sonuc").ifBlank { r.optString("mesaj") }.ifBlank { "Yapıldı (${k.arac})." })
-            else "Yapılamadı: $hata"
-            return Sonuc(m, kayitlar)
+            if (hata == null) {
+                val m = r.optString("sonuc").ifBlank { r.optString("mesaj") }.ifBlank { "Yapıldı (${k.arac})." }
+                gecmiseEkle(metin, m, listOf("${k.arac}: ${m.take(120)}"))
+                return Sonuc("✓ $m", kayitlar)
+            }
+            // Sesli yoldaki gibi: yerel deneme başarısızsa iş Gemini'ye devredilir (başka yolla denesin)
+            Log.i(ETIKET, "Yazılı komut: hızlı yol başarısız (${k.arac}: $hata) → Gemini")
+            ara("Hızlı yol olmadı, Gemini deniyor…")
+            hizliNot = "\n[Not: Yerel hızlı deneme '${k.arac}' BAŞARISIZ oldu: ${hata.take(150)}. Aynı şeyi aynı biçimde tekrarlama; başka yol dene.]"
         }
         // 2) Metin Gemini + araçlar
         val k = anahtar().trim()
@@ -80,10 +93,9 @@ class MetinKomut(
         var sonHata = ""
         for (model in sira) {
             try {
-                val cevap = modelleYurut(model, k, metin, kayitlar, ara)
-                gecmis += JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", metin)))
-                gecmis += JSONObject().put("role", "model").put("parts", JSONArray().put(JSONObject().put("text", cevap)))
-                while (gecmis.size > 6) gecmis.removeFirst()
+                val ozetler = mutableListOf<String>()
+                val cevap = modelleYurut(model, k, metin + hizliNot, kayitlar, ozetler, ara)
+                gecmiseEkle(metin, cevap, ozetler)
                 return Sonuc(cevap, kayitlar)
             } catch (e: KotaHatasi) {
                 kotaDolu[model] = System.currentTimeMillis() + KOTA_BEKLEME_MS
@@ -102,13 +114,30 @@ class MetinKomut(
             else "Gemini'ye ulaşılamadı: ${sonHata.take(140)}", kayitlar, hata = true)
     }
 
-    private fun modelleYurut(model: String, k: String, metin: String, kayitlar: MutableList<SozDenetcisi.AracKaydi>, ara: (String) -> Unit): String {
+    /** Kısa hafıza: komut + cevap + o komutta GERÇEKTEN yapılanların özeti (takip komutları için; sesli oturumdaki bağlam gibi). */
+    private fun gecmiseEkle(komut: String, cevap: String, ozetler: List<String>) {
+        val not = if (ozetler.isEmpty()) "" else "\n[Yapılanlar: ${ozetler.takeLast(6).joinToString(" | ")}]"
+        gecmis += JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", komut)))
+        gecmis += JSONObject().put("role", "model").put("parts", JSONArray().put(JSONObject().put("text", (cevap + not).take(1200))))
+        while (gecmis.size > GECMIS_TUR * 2) gecmis.removeFirst()
+    }
+
+    /** Model başına düşünme ayarı: 3.x "low" (hızlı), 2.5 Flash-Lite düşünmesiz; diğerleri varsayılan. */
+    private fun uretimAyari(model: String): JSONObject? = when {
+        model.startsWith("gemini-3") -> JSONObject().put("thinkingConfig", JSONObject().put("thinkingLevel", "low"))
+        model == "gemini-2.5-flash-lite" -> JSONObject().put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
+        else -> null
+    }
+
+    private fun modelleYurut(model: String, k: String, metin: String, kayitlar: MutableList<SozDenetcisi.AracKaydi>,
+                             ozetler: MutableList<String>, ara: (String) -> Unit): String {
         val icerik = JSONArray()
         gecmis.forEach { icerik.put(it) }
         icerik.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", metin))))
         val govdeSabit = JSONObject()
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", talimat() + EK_TALIMAT))))
             .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", AracTanimi.bildirimler())))
+            .apply { uretimAyari(model)?.let { put("generationConfig", it) } }
         repeat(EN_COK_TUR) {
             val govde = JSONObject(govdeSabit.toString()).put("contents", icerik)
             val j = istek(model, k, govde)
@@ -124,19 +153,37 @@ class MetinKomut(
             }
             icerik.put(JSONObject().put("role", "model").put("parts", parcalar))
             val yanitlar = JSONArray()
+            val gorseller = JSONArray()
             for (c in cagrilar) {
                 val ad = c.optString("name")
                 val args = c.optJSONObject("args") ?: JSONObject()
-                ara("Çalışıyor: $ad…")
-                val r = try { koruma.denetle(ad, args) ?: calistir(ad, args) } catch (e: Exception) { JSONObject().put("hata", e.message ?: "hata") }
+                ara("Çalışıyor: ${ad.replace('_', ' ')}…")
+                val r = try {
+                    koruma.denetle(ad, args) ?: if (ad == "ekrana_bak") ekranaBak(args, gorseller) else calistir(ad, args)
+                } catch (e: Exception) { JSONObject().put("hata", e.message ?: "hata") }
                 val hata = r.optString("hata").takeIf { it.isNotEmpty() }
                 kayitlar += SozDenetcisi.AracKaydi(ad, hata == null, hata)
+                ozetler += "$ad: " + (hata?.let { "HATA ${it.take(100)}" } ?: r.optString("sonuc").ifBlank { r.optString("mesaj") }.ifBlank { "ok" }.take(140))
                 Log.i(ETIKET, "Yazılı komut aracı: $ad ${if (hata == null) "ok" else "hata: $hata"}")
                 yanitlar.put(JSONObject().put("functionResponse", JSONObject().put("name", ad).put("response", r)))
             }
+            // Ekran görüntüsü araç sonucunun YANINDA aynı mesajda gider (07.12.2026'da 3.6/3.5-lite/2.5 ile denendi)
+            for (i in 0 until gorseller.length()) yanitlar.put(gorseller.get(i))
             icerik.put(JSONObject().put("role", "user").put("parts", yanitlar))
         }
         return "İşlem çok uzun sürdü; son durumu TV ekranından kontrol edin."
+    }
+
+    /** Yazılı modda ekrana bakma: görüntü bir sonraki model mesajına eklenir (sesli yolda canlı oturuma gider). */
+    private fun ekranaBak(args: JSONObject, gorseller: JSONArray): JSONObject {
+        val (jpeg, bilgi) = ekran()
+        if (jpeg == null) return JSONObject().put("hata", bilgi)
+        gorseller.put(JSONObject().put("inlineData", JSONObject().put("mimeType", "image/jpeg")
+            .put("data", android.util.Base64.encodeToString(jpeg, android.util.Base64.NO_WRAP))))
+        val ne = args.optString("ne_ariyorum")
+        return JSONObject().put("sonuc", "Ekran görüntüsü ($bilgi) bu mesajın EKİNDE. Ona bakarak devam et" +
+            (if (ne.isNotBlank()) "; '$ne' nerede, hangi öğe ODAKTA (genelde beyaz çerçeveli/büyütülmüş)?" else ".") +
+            " Sonra yön tuşlarıyla (tus) odağı hedefe taşı ve tamam'a bas. Görüntüde OLMAYAN bir şeyi uydurma.")
     }
 
     private fun istek(model: String, k: String, govde: JSONObject): JSONObject {

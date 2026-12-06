@@ -46,7 +46,8 @@ class GorselGezgin(
 
     companion object {
         private const val ETIKET = "TvAsistan"
-        private val MODELLER = listOf("gemini-2.5-flash", "gemini-2.5-flash-lite")
+        // 07.12.2026 gerçek API denemesi: 3.6 Flash ve 3.5 Flash-Lite görsel + yapılandırılmış cevapla çalışıyor
+        private val MODELLER = listOf("gemini-3.6-flash", "gemini-2.5-flash", "gemini-3.5-flash-lite")
         private const val GORSEL_GENISLIK = 1024
         private val JSON = "application/json; charset=utf-8".toMediaType()
         private val TUSLAR = setOf("yukari", "asagi", "sol", "sag", "tamam", "geri")
@@ -278,8 +279,11 @@ kutusunu sonuç sayma. Öğe ekranda görünmüyorsa bulundu=false. yazi = öğe
             .put("generationConfig", JSONObject()
                 .put("responseMimeType", "application/json")
                 .put("responseSchema", sema)
-                .put("temperature", 0.2)
-                .put("thinkingConfig", JSONObject().put("thinkingBudget", if (model.contains("lite")) 0 else 1024)))
+                .apply {
+                    // 3.x: düşünme düzeyi "low" (3.5 Flash-Lite thinkingBudget=0'ı REDDEDİYOR → 400); sıcaklık varsayılan kalır
+                    if (model.startsWith("gemini-3")) put("thinkingConfig", JSONObject().put("thinkingLevel", "low"))
+                    else put("temperature", 0.2).put("thinkingConfig", JSONObject().put("thinkingBudget", if (model.contains("lite")) 0 else 1024))
+                })
         val r = Request.Builder()
             .url("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
             .header("x-goog-api-key", k)

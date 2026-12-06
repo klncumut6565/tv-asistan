@@ -1315,6 +1315,20 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         GorselGezgin.Eylem.Bekle -> null
     }
 
+    /**
+     * Yazılı komut için ekran görüntüsü (her komutta TAZE; "değişmedi" kısaltması yok): JPEG ya da null + neden.
+     */
+    fun yaziliEkranJpeg(): Pair<ByteArray?, String> {
+        if (ayar.kutuEtkin && canliTvOnde()) return null to "TV+ kutusu ekranda: HDMI görüntüsü korumalı, göremezsin. kutu_kisayol kullan."
+        val b = ekranGoruntusu.bitmap(1024) ?: return null to "Ekran görüntüsü alınamadı (erişilebilirlik izni ya da korumalı ekran)."
+        if (EkranGoruntusu.siyahMi(b)) { b.recycle(); return null to "Ekran SİYAH: büyük olasılıkla kopya korumalı bir video oynuyor ya da ekran kapalı." }
+        val cikis = java.io.ByteArrayOutputStream()
+        b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 60, cikis)
+        val boyut = "${b.width}×${b.height}"
+        b.recycle()
+        return cikis.toByteArray() to boyut
+    }
+
     private fun ekranaBak(neArar: String): JSONObject {
         if (ayar.kutuEtkin && canliTvOnde()) return hata("TV+ kutusu ekranda: TV, HDMI görüntüsünü korumalı tuttuğu için göremezsin (ekran görüntüsü boş geliyor). Kutuda kayıtlı kısayolları kullan (kutu_kisayol) ya da kullanıcıdan adım adım tarif iste.")
         return when (val r = ekranGoruntusu.al()) {

@@ -263,7 +263,8 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
     private val komutIsci = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "yazili-komut").apply { isDaemon = true } }
     private val metinKomut by lazy {
         MetinKomut(anahtar = { ayarlar.geminiAnahtari }, talimat = { araclar.sistemTalimati() },
-            calistir = { ad, a -> araclar.calistir(ad, a) })
+            calistir = { ad, a -> araclar.calistir(ad, a) },
+            ekran = { araclar.yaziliEkranJpeg() })
     }
 
     /** Telefondan yazılan komutu sesli oturum açmadan yürütür; ara durumları ve sonucu telefona yazar. */
@@ -277,8 +278,21 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
         yanit("Komut alındı, çalışıyor…", false)
         komutIsci.execute {
             Log.i(ETIKET, "Yazılı komut: $m")
-            val s = try { metinKomut.yurut(m) { ara -> yanit(ara, false) } }
-                    catch (e: Exception) { MetinKomut.Sonuc("Hata: ${e.message}", emptyList(), hata = true) }
+            panel.durum("Telefon: ${m.take(40)}")
+            // Uzun işlerde (film açma, ekranda gezinme) telefon "cevap gelmedi" sanmasın: 15 sn'de bir nabız
+            val baslangic = SystemClock.elapsedRealtime()
+            val sonAra = java.util.concurrent.atomic.AtomicReference("Çalışıyor…")
+            val nabiz = object : Runnable {
+                override fun run() {
+                    yanit("${sonAra.get()} (${(SystemClock.elapsedRealtime() - baslangic) / 1000} sn)", false)
+                    ana.postDelayed(this, 15_000)
+                }
+            }
+            ana.postDelayed(nabiz, 15_000)
+            val s = try {
+                metinKomut.yurut(m) { ara -> sonAra.set(ara); yanit(ara, false); panel.durum(ara.take(40)) }
+            } catch (e: Exception) { MetinKomut.Sonuc("Hata: ${e.message}", emptyList(), hata = true) }
+            finally { ana.removeCallbacks(nabiz) }
             // "Açtım" yalnız gerçekten açıldıysa: söz denetçisi tutarsızlık bulursa uyarı ekle ve başarı sayma
             val ihlal = try { SozDenetcisi.degerlendir(s.mesaj, s.araclar) } catch (_: Exception) { null }
             Log.i(ETIKET, "Yazılı komut sonucu: basari=${s.basari} ihlal=${ihlal != null} araclar=${s.araclar.map { it.ad + ":" + it.basarili }}")
