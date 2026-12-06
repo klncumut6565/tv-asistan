@@ -807,7 +807,7 @@
     // Sonucu beklemeden bilinen engeli hemen söyle (yine de gönderilir)
     if (tvEski()) komutDurum("yapilamadi", eskiMesaji());
     else if (sonGorulme && Date.now() - sonGorulme > 45000) komutDurum("yapilamadi", "TV'ye ulaşılamıyor: TV açık mı, üstteki ışık yeşil mi? (yine de gönderildi)");
-    try { izleKanal.send({ type: "broadcast", event: "komut", payload: { m } }); } catch (_) {}
+    kanalGonder("komut", { m });
     komutMetin.value = "";
     clearTimeout(komutBekle);
     komutBekle = setTimeout(() => {
@@ -820,7 +820,7 @@
   // ---- FARE MODU: dokunmatik alan → TV'deki imleç (göreli hareket; Supabase hız sınırı için ~12 mesaj/sn)
   const modKumanda = $("modKumanda"), modFare = $("modFare"), farePanel = $("farePanel"), kumandaOrta = $("kumandaOrta");
   const ped = $("dokunmatik"), fareIz = $("fareIz");
-  function fareGonder(payload) { if (izleKanal) try { izleKanal.send({ type: "broadcast", event: "fare", payload }); } catch (_) {} }
+  function fareGonder(payload) { kanalGonder("fare", payload); }
   function modSec(fare) {
     modFare.classList.toggle("secili", fare); modKumanda.classList.toggle("secili", !fare);
     farePanel.classList.toggle("gizli", !fare); kumandaOrta.classList.toggle("gizli", fare);
@@ -851,7 +851,7 @@
     gonderZaman = setTimeout(birikmisiGonder, Math.max(0, 80 - (Date.now() - sonGonderim)));
   }
   ped.addEventListener("pointerdown", (e) => {
-    ped.setPointerCapture && ped.setPointerCapture(e.pointerId);
+    try { ped.setPointerCapture(e.pointerId); } catch (_) {}
     parmaklar.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (parmaklar.size === 1) { dokunBas = Date.now(); dokunYol = 0; ikiParmak = false; }
     if (parmaklar.size >= 2) ikiParmak = true;
@@ -874,6 +874,12 @@
     parmaklar.delete(e.pointerId);
     if (parmaklar.size > 0) return;
     ped.classList.remove("basili");
+    if (e.type === "pointercancel") {
+      // Sistem dokunmayı iptal etti: ASLA tıklama sayılmaz; bekleyen hareket de gönderilmez
+      clearTimeout(gonderZaman); gonderZaman = null;
+      birikX = 0; birikY = 0; birikKay = 0;
+      return;
+    }
     const kisa = Date.now() - dokunBas < 260 && dokunYol < 10 && !ikiParmak;
     if (gonderZaman) { clearTimeout(gonderZaman); birikmisiGonder(); }
     if (!kisa) return;
@@ -896,7 +902,7 @@
   }
   serit.addEventListener("pointerdown", (e) => {
     if (!izleKanal) { kanalYok(komutYanit); return; }
-    serit.setPointerCapture && serit.setPointerCapture(e.pointerId);
+    try { serit.setPointerCapture(e.pointerId); } catch (_) {}
     seritY = e.clientY; seritBas = Date.now(); seritYol = 0;
     serit.classList.add("basili"); e.preventDefault();
   });
@@ -911,6 +917,12 @@
   function seritBirak(e) {
     if (seritY === null) return;
     serit.classList.remove("basili");
+    if (e.type === "pointercancel") {
+      // İptal: kaydırma adımı üretme, birikeni at
+      clearTimeout(seritZaman); seritZaman = null; seritBirik = 0;
+      seritY = null; teker.style.transform = "";
+      return;
+    }
     const kisa = Date.now() - seritBas < 250 && seritYol < 8;
     if (kisa) {
       // Dokunma: tekerleğin bir "tık"ı kadar kaydır
@@ -953,7 +965,7 @@
   function klavyeGonder(gonder, canli) {
     if (!izleKanal) { klavyeDurumYaz("Önce Ayarlar'dan TV kodunu girin.", "hata"); return; }
     clearTimeout(klavyeZaman); klavyeZaman = null;
-    try { izleKanal.send({ type: "broadcast", event: "klavye", payload: { m: klavyeMetin.value, gonder, canli } }); } catch (_) {}
+    kanalGonder("klavye", { m: klavyeMetin.value, gonder, canli });
     if (gonder) klavyeDurumYaz("Aranıyor…");
     clearTimeout(klavyeBekle);
     klavyeBekle = setTimeout(() => klavyeDurumYaz(yanitYok(), "hata"), 6000);
@@ -974,7 +986,7 @@
 
   document.querySelectorAll("[data-tus]").forEach((b) => b.addEventListener("click", () => {
     if (!izleKanal) { kanalYok(komutYanit); return; }
-    try { izleKanal.send({ type: "broadcast", event: "tus", payload: { t: b.dataset.tus, bag: bagModAcik() } }); } catch (_) {}
+    kanalGonder("tus", { t: b.dataset.tus, bag: bagModAcik() });
     clearTimeout(tusBekle);
     tusBekle = setTimeout(() => { tusBekle = null; komutDurum("yapilamadi", yanitYok()); }, 4000);
     if (navigator.vibrate) try { navigator.vibrate(15); } catch (_) {}
@@ -991,12 +1003,30 @@
     if (p && typeof p.ekran === "boolean") ekran = p.ekran;
     isikYaz();
   }
+  /**
+   * Kumanda/klavye/komut mesajları: gönderim sonucu izlenir; gönderilemezse kullanıcıya bağlantı uyarısı
+   * (en çok 3 sn'de bir). Bağlantı kopuksa kütüphane mesajı yedek yoldan (HTTP) gönderir.
+   */
+  let sonBaglantiUyarisi = 0;
+  function baglantiUyar(neden) {
+    if (Date.now() - sonBaglantiUyarisi < 3000) return;
+    sonBaglantiUyarisi = Date.now();
+    try { komutDurum("yapilamadi", "Bağlantı sorunu: komut TV'ye gönderilemedi (" + neden + "). İnternet bağlantınızı kontrol edin."); } catch (_) {}
+  }
+  function kanalGonder(event, payload) {
+    if (!izleKanal) { baglantiUyar("TV kodu girilmedi"); return; }
+    try {
+      Promise.resolve(izleKanal.send({ type: "broadcast", event, payload }))
+        .then((r) => { if (r && r !== "ok") baglantiUyar(r === "timed out" ? "zaman aşımı" : String(r)); })
+        .catch((e) => baglantiUyar((e && e.message) || "hata"));
+    } catch (e) { baglantiUyar((e && e.message) || "hata"); }
+  }
   function yokla() { try { izleKanal && izleKanal.send({ type: "broadcast", event: "merhaba", payload: { izleme: true } }); } catch (_) {} }
   function durumIzle(kod) {
     if (!window.supabase || !kod || kod === izleKod) return;
     try { izleKanal && izleIstemci && izleIstemci.removeChannel(izleKanal); } catch (_) {}
     izleKod = kod; sonGorulme = 0; sonOturum = null; isikYaz();
-    izleIstemci = izleIstemci || window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON, { realtime: { params: { eventsPerSecond: 5 } } });
+    izleIstemci = izleIstemci || window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON, { realtime: { params: { eventsPerSecond: 20 } } }); // fare ~12 mesaj/sn gönderir
     izleKanal = izleIstemci.channel("julide-" + kod, { config: { broadcast: { self: false, ack: false } } });
     ["hal", "durum", "nabiz"].forEach((e) => izleKanal.on("broadcast", { event: e }, ({ payload }) => gorundu(e === "durum" ? null : payload)));
     izleKanal.on("broadcast", { event: "ses_onay" }, ({ payload }) => {

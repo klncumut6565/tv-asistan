@@ -73,7 +73,7 @@ class SozlesmeTest {
 
     @Test fun telefonVeTvMesajlariEslesir() {
         val web = dosya("web/index.html")
-        val telefonGonderir = bul("""tvyeGonder\("([a-z_]+)"""", web) +
+        val telefonGonderir = bul("""tvyeGonder\("([a-z_]+)"""", web) + bul("""kanalGonder\("([a-z_]+)"""", web) +
             bul("""\.send\(\{ type: "broadcast", event: "([a-z_]+)"""", web)
         var telefonDinler = bul("""\.on\("broadcast", \{ event: "([a-z_]+)"""", web)
         Regex("""\[((?:"[a-z_]+",?\s*)+)]\.forEach\(\(e\) => \w+\.on\("broadcast"""").findAll(web).forEach { m ->
