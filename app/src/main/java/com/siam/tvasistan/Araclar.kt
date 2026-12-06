@@ -629,7 +629,8 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         if (j.optBoolean("gizle")) { imlec.gizle(); return }
         val dm = s.resources.displayMetrics
         val gen = dm.widthPixels.toFloat(); val yuk = dm.heightPixels.toFloat()
-        if (!imlec.acik) imlec.goster(Imlec.Mod.FARE)
+        // İmleç yalnız fare hareketi/tıklamasında açılır; tekerlek (kay) imleci açmaz
+        if (!j.has("kay") && !imlec.acik) imlec.goster(Imlec.Mod.FARE)
         when {
             j.has("tik") -> {
                 imlec.basildiGoster()
@@ -638,8 +639,9 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             j.has("kay") -> {
                 val k = j.optDouble("kay", 0.0)
                 if (kotlin.math.abs(k) < 0.004) return
-                val x = imlec.x.toInt().coerceIn(1, gen.toInt() - 1)
-                val y = imlec.y.toInt().coerceIn(1, yuk.toInt() - 1)
+                // İmleç açıksa onun altında, değilse ekranın ortasında kaydır
+                val x = (if (imlec.acik) imlec.x else gen / 2f).toInt().coerceIn(1, gen.toInt() - 1)
+                val y = (if (imlec.acik) imlec.y else yuk / 2f).toInt().coerceIn(1, yuk.toInt() - 1)
                 // 1) Fare tekerleği: dokunma değil → bağlantıya tıklamaz (kay > 0 = yukarı)
                 if (tekerlekVar != false) {
                     val adim = (kotlin.math.round(kotlin.math.abs(k) / 0.045).toInt()).coerceIn(1, 15) * (if (k > 0) 1 else -1)
