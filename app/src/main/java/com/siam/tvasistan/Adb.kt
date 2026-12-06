@@ -92,6 +92,17 @@ class Adb(private val ctx: Context) {
     }
 
     /**
+     * FARE TEKERLEĞİ: (x, y) noktasında dikey tekerlek olayı (input mouse scroll). Dokunma olmadığı için hiçbir
+     * bağlantıya tıklamaz. [adim] > 0 yukarı, < 0 aşağı (tekerlek "tık" sayısı). Android 13+ gerekir;
+     * desteklenmezse komut çıktısında hata/kullanım yazısı döner → false.
+     */
+    fun tekerlek(x: Int, y: Int, adim: Int): Boolean {
+        require(x in 0..8000 && y in 0..8000 && adim in -15..15 && adim != 0)
+        val c = komut("input mouse scroll $x $y --axis VSCROLL,$adim")
+        return !Regex("(?i)error|exception|usage|unknown|invalid|bad ").containsMatchIn(c)
+    }
+
+    /**
      * [paket]'i Android'in VARSAYILAN TARAYICISI yapar (rol: android.app.role.BROWSER) ve sonucu döndürür.
      * GÜVENLİK: paket adı yalnız [A-Za-z0-9._] olabilir.
      */

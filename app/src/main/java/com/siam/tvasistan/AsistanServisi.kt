@@ -307,7 +307,27 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val p = event.packageName?.toString() ?: return
             if (p != packageName && p != "com.android.systemui") aktifPaket = p
+        } else if (event?.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+            kaydirmaOlayi(event)
         }
+    }
+
+    // ---- Tarayıcıda sayfa konumu → telefon kaydırma şeridindeki çubuk
+    private var sonKaydirma: org.json.JSONObject? = null
+    private val kaydirmaGonder = Runnable { sonKaydirma?.let { telefon?.olayGonder("kaydirma_konum", it) } }
+
+    private fun kaydirmaOlayi(e: AccessibilityEvent) {
+        if (telefon == null || !::araclar.isInitialized) return
+        val p = e.packageName?.toString() ?: return
+        if (p != aktifPaket || !araclar.tarayiciPaketiMi(p)) return
+        val max = e.maxScrollY
+        if (max <= 0) return
+        val gorunur = try { e.source?.let { val r = android.graphics.Rect(); it.getBoundsInScreen(r); r.height() } ?: 0 } catch (_: Exception) { 0 }
+        // Sayfanın kendisi (küçük iç kutular değil): ekran yüksekliğinin yarısından büyük kaydırılabilir alan
+        if (gorunur in 1 until resources.displayMetrics.heightPixels / 2) return
+        sonKaydirma = org.json.JSONObject().put("y", e.scrollY.coerceIn(0, max)).put("max", max).put("gorunur", gorunur)
+        ana.removeCallbacks(kaydirmaGonder)
+        ana.postDelayed(kaydirmaGonder, 250)
     }
 
     override fun onInterrupt() {}

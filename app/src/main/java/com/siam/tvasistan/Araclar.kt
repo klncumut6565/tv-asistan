@@ -601,6 +601,30 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
      *  {kay: dy}: iki parmakla sayfa kaydırma (imlecin bulunduğu yerde)
      *  {gizle: true}: imleci kaldır
      */
+    /** Fare tekerleği (input mouse scroll) bu TV'de çalışıyor mu: null = henüz denenmedi. */
+    @Volatile private var tekerlekVar: Boolean? = null
+
+    /** Ön plandaki en büyük kaydırılabilir öğeye erişilebilirlik kaydırması (dokunmasız). */
+    private fun sayfayiKaydir(asagi: Boolean): Boolean {
+        var en: AccessibilityNodeInfo? = null
+        var enAlan = 0L
+        val r = Rect()
+        fun gez(n: AccessibilityNodeInfo, d: Int) {
+            if (d > 40) return
+            if (n.isScrollable && n.isVisibleToUser) {
+                n.getBoundsInScreen(r)
+                val alan = r.width().toLong() * r.height()
+                if (alan > enAlan) { enAlan = alan; en = n }
+            }
+            for (i in 0 until n.childCount) n.getChild(i)?.let { gez(it, d + 1) }
+        }
+        kokler().forEach { gez(it, 0) }
+        return en?.performAction(if (asagi) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) == true
+    }
+
+    /** Paket bir tarayıcı mı (kaydırma konumu yalnız tarayıcıdan telefona bildirilir). */
+    fun tarayiciPaketiMi(p: String?): Boolean = p != null && try { p in tarayiciPaketleri() } catch (_: Exception) { false }
+
     fun telefonFare(j: JSONObject) {
         if (j.optBoolean("gizle")) { imlec.gizle(); return }
         val dm = s.resources.displayMetrics
@@ -612,9 +636,22 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
                 hareket(imlec.x, imlec.y, j.optInt("tik", 1) >= 2)
             }
             j.has("kay") -> {
-                val d = (j.optDouble("kay", 0.0).toFloat() * yuk * 1.6f).coerceIn(-yuk * 0.8f, yuk * 0.8f)
-                if (kotlin.math.abs(d) < 8f) return
+                val k = j.optDouble("kay", 0.0)
+                if (kotlin.math.abs(k) < 0.004) return
                 val x = imlec.x.toInt().coerceIn(1, gen.toInt() - 1)
+                val y = imlec.y.toInt().coerceIn(1, yuk.toInt() - 1)
+                // 1) Fare tekerleği: dokunma değil → bağlantıya tıklamaz (kay > 0 = yukarı)
+                if (tekerlekVar != false) {
+                    val adim = (kotlin.math.round(kotlin.math.abs(k) / 0.045).toInt()).coerceIn(1, 15) * (if (k > 0) 1 else -1)
+                    val ok = try { adb.tekerlek(x, y, adim) } catch (e: Exception) { Log.w("TvAsistan", "Tekerlek: ${e.message}"); false }
+                    if (tekerlekVar == null) { tekerlekVar = ok; Log.i("TvAsistan", "Fare tekerleği desteği: $ok") }
+                    if (ok) return
+                }
+                // 2) Tarayıcıya doğrudan "kaydır" eylemi (yine dokunma yok)
+                if (sayfayiKaydir(asagi = k < 0)) return
+                // 3) Son çare: parmak kaydırması (bazı tarayıcılarda tıklama sanılabilir)
+                val d = (k.toFloat() * yuk * 1.6f).coerceIn(-yuk * 0.8f, yuk * 0.8f)
+                if (kotlin.math.abs(d) < 8f) return
                 val y1 = (yuk / 2f - d / 2f).toInt(); val y2 = (yuk / 2f + d / 2f).toInt()
                 try { adb.kaydir(x, y1.coerceIn(1, yuk.toInt() - 1), x, y2.coerceIn(1, yuk.toInt() - 1), 220) }
                 catch (e: Exception) { tekBas(if (d < 0) "asagi" else "yukari") }
