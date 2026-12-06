@@ -1,0 +1,44 @@
+name: TANI model
+on: { push: { branches: [tani-justwatch] } }
+jobs:
+  tani:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Model denemesi
+        env: { K: "${{ secrets.GEMINI_TEST_ANAHTARI }}" }
+        shell: python
+        run: |
+          import os, json, urllib.request, base64, zlib, struct
+          K = os.environ["K"]
+          def iste(model, govde):
+              r = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                  data=json.dumps(govde).encode(), headers={"Content-Type": "application/json", "x-goog-api-key": K})
+              try:
+                  with urllib.request.urlopen(r, timeout=60) as y: return 200, json.loads(y.read())
+              except urllib.error.HTTPError as e:
+                  try: m = json.loads(e.read()).get("error", {}).get("message", "")
+                  except Exception: m = ""
+                  return e.code, {"hata": m[:160]}
+              except Exception as e: return 0, {"hata": str(e)[:120]}
+          arac = [{"functionDeclarations": [{"name": "ses", "description": "TV sesini verilen kademeye ayarlar", "parameters": {"type": "OBJECT", "properties": {"seviye": {"type": "INTEGER"}}, "required": ["seviye"]}}]}]
+          def dus(m): return {"thinkingConfig": {"thinkingLevel": "low"}} if m.startswith("gemini-3") else {}
+          # 16x16 kırmızı PNG
+          satir = b"\x00" + b"\xff\x00\x00" * 16
+          ham = zlib.compress(satir * 16)
+          def ck(t, d): return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+          png = b"\x89PNG\r\n\x1a\n" + ck(b"IHDR", struct.pack(">IIBBBBB", 16, 16, 8, 2, 0, 0, 0)) + ck(b"IDAT", ham) + ck(b"IEND", b"")
+          for m in ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"]:
+              u = [{"role": "user", "parts": [{"text": "Sesi 13 yap."}]}]
+              c, j = iste(m, {"contents": u, "tools": arac, "generationConfig": dus(m)})
+              parts = (j.get("candidates") or [{}])[0].get("content", {}).get("parts", []) if c == 200 else []
+              fc = [p["functionCall"] for p in parts if "functionCall" in p]
+              imza = any("thoughtSignature" in p for p in parts)
+              s2 = "-"
+              if fc:
+                  u2 = u + [{"role": "model", "parts": parts}, {"role": "user", "parts": [{"functionResponse": {"name": "ses", "response": {"sonuc": "Ses 13 yapıldı"}}},
+                        {"inlineData": {"mimeType": "image/png", "data": base64.b64encode(png).decode()}}, {"text": "Ekteki görüntünün rengi ne? Tek kelime."}]}]
+                  c2, j2 = iste(m, {"contents": u2, "tools": arac, "generationConfig": dus(m)})
+                  s2 = f"{c2} " + ("".join(p.get("text", "") for p in (j2.get("candidates") or [{}])[0].get("content", {}).get("parts", []) if not p.get("thought"))[:60] if c2 == 200 else j2.get("hata", ""))
+              c3, j3 = iste(m, {"contents": [{"role": "user", "parts": [{"text": "Bugün Türkiye'de hangi Süper Lig maçları var? Tek cümle."}]}], "tools": arac + [{"googleSearch": {}}], "generationConfig": dus(m)})
+              c4, j4 = iste(m, {"contents": u, "tools": arac, "generationConfig": {"thinkingConfig": {"thinkingBudget": 0}}})
+              print(f"== {m}\n  araç: {c} çağrı={fc[:1]} imza={imza} {j.get('hata','')}\n  araç sonucu+görsel: {s2}\n  googleSearch+araç: {c3} {j3.get('hata','')[:140]}\n  thinkingBudget=0: {c4} {j4.get('hata','')[:100]}")
