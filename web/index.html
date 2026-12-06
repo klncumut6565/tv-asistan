@@ -889,7 +889,7 @@
   serit.addEventListener("pointermove", (e) => {
     if (seritY === null) return;
     const dy = e.clientY - seritY; seritY = e.clientY; seritYol += Math.abs(dy);
-    seritBirik += (dy / (serit.clientHeight || 220)) * 0.35; // %50 yavaşlatıldı (0.7 → 0.35)
+    seritBirik += (dy / (serit.clientHeight || 220)) * 0.175; // iki kez %50 yavaşlatıldı (0.7 → 0.175)
     tekerKayma = (tekerKayma + dy) % 10; teker.style.transform = "translateY(" + tekerKayma + "px)";
     if (!seritZaman) seritZaman = setTimeout(seritGonder, 120);
     e.preventDefault();
@@ -901,7 +901,7 @@
     if (kisa) {
       // Dokunma: tekerleğin bir "tık"ı kadar kaydır
       const r = serit.getBoundingClientRect();
-      fareGonder({ kay: e.clientY < r.top + r.height / 2 ? 0.09 : -0.09 }); // %50 yavaşlatıldı
+      fareGonder({ kay: e.clientY < r.top + r.height / 2 ? 0.045 : -0.045 }); // iki kez %50 yavaşlatıldı
       if (navigator.vibrate) try { navigator.vibrate(10); } catch (_) {}
     } else { clearTimeout(seritZaman); seritGonder(); }
     seritY = null; teker.style.transform = "";
