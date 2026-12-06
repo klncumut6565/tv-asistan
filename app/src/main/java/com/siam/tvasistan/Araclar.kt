@@ -625,20 +625,26 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
     /** Paket bir tarayıcı mı (kaydırma konumu yalnız tarayıcıdan telefona bildirilir). */
     fun tarayiciPaketiMi(p: String?): Boolean = p != null && try { p in tarayiciPaketleri() } catch (_: Exception) { false }
 
-    fun telefonFare(j: JSONObject) {
-        if (j.optBoolean("gizle")) { imlec.gizle(); return }
+    /**
+     * Telefon faresi. Dönüş: tıklama/kaydırma için sonuç {ok, yol} (telefona "fare_onay" olarak gider);
+     * imleç hareketi ve gizleme için null (her harekete onay gönderilmez).
+     */
+    fun telefonFare(j: JSONObject): JSONObject? {
+        if (j.optBoolean("gizle")) { imlec.gizle(); return null }
         val dm = s.resources.displayMetrics
         val gen = dm.widthPixels.toFloat(); val yuk = dm.heightPixels.toFloat()
         // İmleç yalnız fare hareketi/tıklamasında açılır; tekerlek (kay) imleci açmaz
         if (!j.has("kay") && !imlec.acik) imlec.goster(Imlec.Mod.FARE)
-        when {
+        fun sonuc(ok: Boolean, yol: String) = JSONObject().put("ok", ok).put("yol", yol)
+        return when {
             j.has("tik") -> {
                 imlec.basildiGoster()
-                hareket(imlec.x, imlec.y, j.optInt("tik", 1) >= 2)
+                val cift = j.optInt("tik", 1) >= 2
+                sonuc(hareket(imlec.x, imlec.y, cift), if (cift) "çift tık" else "tık").put("tur", "tik")
             }
             j.has("kay") -> {
                 val k = j.optDouble("kay", 0.0)
-                if (kotlin.math.abs(k) < 0.004) return
+                if (kotlin.math.abs(k) < 0.004) return sonuc(true, "yok (çok küçük)").put("tur", "kay")
                 // İmleç açıksa onun altında, değilse ekranın ortasında kaydır
                 val x = (if (imlec.acik) imlec.x else gen / 2f).toInt().coerceIn(1, gen.toInt() - 1)
                 val y = (if (imlec.acik) imlec.y else yuk / 2f).toInt().coerceIn(1, yuk.toInt() - 1)
@@ -647,22 +653,26 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
                     val adim = (kotlin.math.round(kotlin.math.abs(k) / 0.045).toInt()).coerceIn(1, 15) * (if (k > 0) 1 else -1)
                     val ok = try { adb.tekerlek(x, y, adim) } catch (e: Exception) { Log.w("TvAsistan", "Tekerlek: ${e.message}"); false }
                     if (tekerlekVar == null) { tekerlekVar = ok; Log.i("TvAsistan", "Fare tekerleği desteği: $ok") }
-                    if (ok) return
+                    if (ok) return sonuc(true, "tekerlek").put("tur", "kay")
                 }
                 // 2) Tarayıcıya doğrudan "kaydır" eylemi (yine dokunma yok)
-                if (sayfayiKaydir(asagi = k < 0)) return
+                if (sayfayiKaydir(asagi = k < 0)) return sonuc(true, "sayfa kaydırma").put("tur", "kay")
                 // 3) Son çare: parmak kaydırması (bazı tarayıcılarda tıklama sanılabilir)
                 val d = (k.toFloat() * yuk * 1.6f).coerceIn(-yuk * 0.8f, yuk * 0.8f)
-                if (kotlin.math.abs(d) < 8f) return
+                if (kotlin.math.abs(d) < 8f) return sonuc(true, "yok (çok küçük)").put("tur", "kay")
                 val y1 = (yuk / 2f - d / 2f).toInt(); val y2 = (yuk / 2f + d / 2f).toInt()
-                try { adb.kaydir(x, y1.coerceIn(1, yuk.toInt() - 1), x, y2.coerceIn(1, yuk.toInt() - 1), 220) }
-                catch (e: Exception) { tekBas(if (d < 0) "asagi" else "yukari") }
+                val ok = try { adb.kaydir(x, y1.coerceIn(1, yuk.toInt() - 1), x, y2.coerceIn(1, yuk.toInt() - 1), 220); true }
+                    catch (e: Exception) { false }
+                if (ok) sonuc(true, "parmak kaydırma").put("tur", "kay")
+                else sonuc(tekBas(if (d < 0) "asagi" else "yukari"), "yön tuşu").put("tur", "kay")
             }
             else -> {
                 val dx = j.optDouble("dx", 0.0).toFloat(); val dy = j.optDouble("dy", 0.0).toFloat()
                 val hiz = kotlin.math.sqrt(dx * dx + dy * dy)
                 val ivme = 1.4f + (hiz * 6f).coerceAtMost(1.6f) // yavaş: hassas, hızlı: ekranı çabuk geçer
+                // Bilerek iki eksen de ekran GENİŞLİĞİYLE: telefon da ikisini alan genişliğine böler → yön ve oran korunur
                 imlec.gitPx(imlec.x + dx * gen * ivme, imlec.y + dy * gen * ivme)
+                null
             }
         }
     }

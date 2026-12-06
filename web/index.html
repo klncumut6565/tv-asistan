@@ -776,10 +776,14 @@
   try { if (localStorage.getItem("julide_bag_mod") === "0") bagMod.checked = false; } catch (_) {}
   bagMod.addEventListener("change", () => { try { localStorage.setItem("julide_bag_mod", bagMod.checked ? "1" : "0"); } catch (_) {} });
   function bagModAcik() { return !!bagMod.checked; }
-  let tusBekle = null;
+  // Her tuş/tıklama işleminin kendi kimliği ve kendi bekleme zamanlayıcısı (onaylar karışmasın)
+  let islemNo = 0;
+  const yeniIslemId = () => (++islemNo).toString(36) + "-" + Date.now().toString(36).slice(-4);
+  const bekleyenTuslar = new Map(); // id → zamanlayıcı
   function tusOnayGeldi(p) {
-    clearTimeout(tusBekle); tusBekle = null;
     p = p || {};
+    if (p.id && bekleyenTuslar.has(p.id)) { clearTimeout(bekleyenTuslar.get(p.id)); bekleyenTuslar.delete(p.id); }
+    else if (!p.id) { bekleyenTuslar.forEach((z) => clearTimeout(z)); bekleyenTuslar.clear(); } // eski TV sürümü: kimlik yok
     komutDurum(p.ok ? "yapildi" : "yapilamadi", p.m ? p.m : p.ok ? (TUS_ADI[p.t] || p.t) + " tuşu basıldı." : "'" + (TUS_ADI[p.t] || p.t) + "' tuşu TV'de uygulanamadı.");
   }
   const TUS_ADI = { yukari: "Yukarı", asagi: "Aşağı", sol: "Sol", sag: "Sağ", tamam: "OK", geri: "Geri", ana_ekran: "Ana ekran", ses_artir: "Ses +", ses_azalt: "Ses −", sessiz: "Sessiz", kanal_yukari: "P +", kanal_asagi: "P −", menu: "Menü" };
@@ -820,7 +824,25 @@
   // ---- FARE MODU: dokunmatik alan → TV'deki imleç (göreli hareket; Supabase hız sınırı için ~12 mesaj/sn)
   const modKumanda = $("modKumanda"), modFare = $("modFare"), farePanel = $("farePanel"), kumandaOrta = $("kumandaOrta");
   const ped = $("dokunmatik"), fareIz = $("fareIz");
-  function fareGonder(payload) { kanalGonder("fare", payload); }
+  // Tıklama ve kaydırmaya işlem kimliği; TV "fare_onay" ile aynı kimliği döndürür (0.1.166+)
+  const FARE_ONAY_SURUM = 166;
+  const bekleyenFare = new Map(); // id → zamanlayıcı (yalnız tıklama)
+  function tvSurumNo() { const n = parseInt(String(tvSurum || "").split(".").pop(), 10); return n > 0 ? n : 0; }
+  function fareGonder(payload) {
+    if (payload && (payload.tik || payload.kay != null)) {
+      const id = yeniIslemId();
+      payload = Object.assign({}, payload, { id });
+      if (payload.tik && tvSurumNo() >= FARE_ONAY_SURUM)
+        bekleyenFare.set(id, setTimeout(() => { bekleyenFare.delete(id); komutDurum("yapilamadi", "Tıklamanın sonucu TV'den gelmedi. " + yanitYok()); }, 4500));
+    }
+    kanalGonder("fare", payload);
+  }
+  function fareOnayGeldi(p) {
+    p = p || {};
+    if (p.id && bekleyenFare.has(p.id)) { clearTimeout(bekleyenFare.get(p.id)); bekleyenFare.delete(p.id); }
+    if (p.tur === "tik") komutDurum(p.ok ? "yapildi" : "yapilamadi", p.ok ? (p.yol === "çift tık" ? "Çift tıklandı." : "Tıklandı.") : "Tıklama TV'de uygulanamadı.");
+    else if (p.tur === "kay" && !p.ok) komutDurum("yapilamadi", "Sayfa kaydırılamadı.");
+  }
   function modSec(fare) {
     modFare.classList.toggle("secili", fare); modKumanda.classList.toggle("secili", !fare);
     farePanel.classList.toggle("gizli", !fare); kumandaOrta.classList.toggle("gizli", fare);
@@ -986,9 +1008,9 @@
 
   document.querySelectorAll("[data-tus]").forEach((b) => b.addEventListener("click", () => {
     if (!izleKanal) { kanalYok(komutYanit); return; }
-    kanalGonder("tus", { t: b.dataset.tus, bag: bagModAcik() });
-    clearTimeout(tusBekle);
-    tusBekle = setTimeout(() => { tusBekle = null; komutDurum("yapilamadi", yanitYok()); }, 4000);
+    const id = yeniIslemId();
+    kanalGonder("tus", { t: b.dataset.tus, bag: bagModAcik(), id });
+    bekleyenTuslar.set(id, setTimeout(() => { bekleyenTuslar.delete(id); komutDurum("yapilamadi", yanitYok()); }, 4000));
     if (navigator.vibrate) try { navigator.vibrate(15); } catch (_) {}
   }));
   function gorundu(p) {
@@ -1038,6 +1060,7 @@
     izleKanal.on("broadcast", { event: "guncelleme_durum" }, ({ payload }) => guncellemeDurumu(payload));
     izleKanal.on("broadcast", { event: "komut_yanit" }, ({ payload }) => komutYanitGeldi(payload));
     izleKanal.on("broadcast", { event: "tus_onay" }, ({ payload }) => tusOnayGeldi(payload));
+    izleKanal.on("broadcast", { event: "fare_onay" }, ({ payload }) => fareOnayGeldi(payload));
     izleKanal.on("broadcast", { event: "klavye_onay" }, ({ payload }) => klavyeOnay(payload));
     izleKanal.on("broadcast", { event: "kaydirma_konum" }, ({ payload }) => kaydirmaKonumu(payload));
     izleKanal.subscribe((st) => { if (st === "SUBSCRIBED") yokla(); });

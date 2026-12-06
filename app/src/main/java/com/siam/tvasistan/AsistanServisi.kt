@@ -392,7 +392,8 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
                 "tus" -> yuk.optString("t").let { t ->
                     tusIsci.execute {
                         val ok = try { araclar.kumandaTusu(t, yuk.optBoolean("bag", true)) } catch (e: Exception) { Log.w(ETIKET, "Telefon tuşu ($t): ${e.message}"); false }
-                        telefon?.olayGonder("tus_onay", org.json.JSONObject().put("t", t).put("ok", ok).apply { araclar.sonTusMesaji?.let { put("m", it) } })
+                        telefon?.olayGonder("tus_onay", org.json.JSONObject().put("t", t).put("ok", ok)
+                            .apply { araclar.sonTusMesaji?.let { put("m", it) }; yuk.optString("id").takeIf { it.isNotEmpty() }?.let { put("id", it.take(24)) } })
                     }
                 }
                 // Telefon sayfasındaki klavye: yalnız EN SON metin işlenir (hızlı yazımda kuyruk birikmez)
@@ -407,7 +408,11 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
                 }
                 // Telefon sayfasındaki dokunmatik fare alanı: hareket anında (iş parçacığı beklemeden), tık/kaydırma sırayla
                 "fare" -> if (yuk.has("tik") || yuk.has("kay")) tusIsci.execute {
-                    try { araclar.telefonFare(yuk) } catch (e: Exception) { Log.w(ETIKET, "Telefon faresi: ${e.message}") }
+                    // Tıklama/kaydırma sonucu telefona: işlem kimliğiyle (hangi işlemin onayı olduğu karışmasın)
+                    val r = try { araclar.telefonFare(yuk) } catch (e: Exception) {
+                        Log.w(ETIKET, "Telefon faresi: ${e.message}"); org.json.JSONObject().put("ok", false).put("yol", "hata: ${e.message?.take(60)}")
+                    }
+                    r?.let { o -> yuk.optString("id").takeIf { it.isNotEmpty() }?.let { o.put("id", it.take(24)) }; telefon?.olayGonder("fare_onay", o) }
                 } else try { araclar.telefonFare(yuk) } catch (e: Exception) { Log.w(ETIKET, "Telefon faresi: ${e.message}") }
             }
         }, ekranAcik = { getSystemService(android.os.PowerManager::class.java)?.isInteractive != false }).also { it.baslat() }
