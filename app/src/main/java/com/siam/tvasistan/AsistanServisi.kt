@@ -288,6 +288,9 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
             if (soyleIcinAcildi) { soyleIcinAcildi = false; ana.post { if (durum != Durum.BOSTA) bitir() } }
             return org.json.JSONObject().put("hata", "Jülide'nin sesli oturumu açılamadı (mikrofon izni ya da Gemini Live kotası). Metin söylenemedi.")
         }
+        // Oturum yeni açıldıysa: bu TV ses çıkışını boşta uyutur (bkz. SessizCikis); çıkış uyanmadan konuşulursa
+        // cümlenin başı ya da tamamı duyulmaz → çıkışın uyanması için bekle
+        if (soyleIcinAcildi) SystemClock.sleep(2500)
         val bekle = java.util.concurrent.CountDownLatch(1)
         soyleBekleyen = bekle
         soyleGonderim = SystemClock.elapsedRealtime()
@@ -297,7 +300,12 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
             "Başına ya da sonuna HİÇBİR ŞEY ekleme, araç çağırma:\n«$m»")
         val konustu = bekle.await(30, java.util.concurrent.TimeUnit.SECONDS)
         soyleBekleyen = null
-        if (soyleIcinAcildi) { soyleIcinAcildi = false; ana.postDelayed({ if (durum == Durum.DINLIYOR) bitir() }, 2000) }
+        // "Tur bitti" = Gemini sesi ÜRETMEYİ bitirdi; hoparlörde hâlâ çalıyor olabilir → ÇALMA bitene kadar bekle
+        val calmaSiniri = SystemClock.elapsedRealtime() + 30_000
+        SystemClock.sleep(500)
+        while (oynatici?.caliyor() == true && SystemClock.elapsedRealtime() < calmaSiniri) SystemClock.sleep(200)
+        Log.i(ETIKET, "Telefondan sesli söyletme bitti: tur=${konustu}, çalma bitti, oturum ${if (soyleIcinAcildi) "kapanacak" else "açık kalıyor"}")
+        if (soyleIcinAcildi) { soyleIcinAcildi = false; ana.postDelayed({ if (durum == Durum.DINLIYOR) bitir() }, 1000) }
         return if (konustu) org.json.JSONObject().put("sonuc", "TV hoparlöründen Jülide'nin sesiyle söylendi: «${m.take(120)}»")
         else org.json.JSONObject().put("hata", "Metin Jülide'ye verildi ama 30 sn içinde konuşması tamamlanmadı.")
     }
