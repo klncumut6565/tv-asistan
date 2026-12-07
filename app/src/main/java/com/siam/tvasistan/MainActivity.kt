@@ -91,6 +91,11 @@ class MainActivity : Activity() {
         super.onResume()
         ana.post(yenileyici)
         if (acik == Kategori.YAPAY_ZEKA && kurulum == null) kategoriEkrani(Kategori.YAPAY_ZEKA)
+        // Arka planda açılamamış "Yükle" onay ekranı varsa şimdi (uygulama öndeyken) aç
+        Guncelleme.bekleyenOnay?.let { onay ->
+            android.util.Log.i("TvAsistan", "TANI güncelleme: bekleyen 'Yükle' onayı uygulama açılınca gösteriliyor")
+            runCatching { startActivity(onay) }.onFailure { android.util.Log.e("TvAsistan", "Bekleyen kurulum onayı açılamadı", it) }
+        }
         guncellemeDenetle(kur = false)
         // Servis listeden düştüyse hemen; listede görünüp bağlanmadıysa ("çökmüş") 3 sn tanıyıp onar.
         ServisOnarim.onar(this)
@@ -615,13 +620,16 @@ class MainActivity : Activity() {
                 val yeni = Guncelleme.denetle()
                 when {
                     yeni == null -> "Güncelleme yok. En son sürüm kullanılıyor (${BuildConfig.VERSION_NAME})."
-                    kur && Guncelleme.kuruluyor -> "Güncelleme ${yeni.ad} zaten indiriliyor/kuruluyor, lütfen bekleyin."
+                    kur && Guncelleme.kuruluyor -> Guncelleme.bekleyenOnay?.let { onay ->
+                        runOnUiThread { runCatching { startActivity(onay) } }
+                        "Kurulum ekranı yeniden açıldı: Yükle'ye basın."
+                    } ?: "Güncelleme ${yeni.ad} zaten indiriliyor/kuruluyor, lütfen bekleyin."
                     !kur -> "Yeni sürüm var: ${yeni.ad} — \"Güncellemeleri denetle ve kur\"a basın."
                     !packageManager.canRequestPackageInstalls() ->
                         "Yeni sürüm ${yeni.ad} var, ama önce 'Bilinmeyen kaynak iznini aç' ile izin verin."
                     else -> {
                         runOnUiThread { guncellemeTv.text = "${yeni.ad} indiriliyor…" }
-                        Guncelleme.kur(this, yeni)
+                        Guncelleme.kur(this, yeni) { yuzde -> runOnUiThread { guncellemeTv.text = "${yeni.ad} indiriliyor… %$yuzde" } }
                         "Kurulum ekranında Yükle'ye basın."
                     }
                 }

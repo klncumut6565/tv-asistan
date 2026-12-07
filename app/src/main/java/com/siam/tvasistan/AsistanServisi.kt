@@ -228,7 +228,13 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
             Log.i(ETIKET, "Telefondan güncelleme: $m")
             telefon?.olayGonder("guncelleme_durum", org.json.JSONObject().put("m", m).put("tamam", tamam).put("surum", BuildConfig.VERSION_NAME))
         }
-        if (Guncelleme.kuruluyor) { bildir("Güncelleme zaten indiriliyor…"); return }
+        if (Guncelleme.kuruluyor) {
+            // İndirme bitmiş, "Yükle" ekranı açılamamış olabilir: yeniden aç
+            Guncelleme.bekleyenOnay?.let { onay ->
+                if (runCatching { startActivity(onay) }.isSuccess) { bildir("Kurulum ekranı TV'de yeniden açıldı: kumandayla Yükle'ye basın."); return }
+            }
+            bildir("Güncelleme zaten indiriliyor… (10 dk içinde bitmezse yeniden denenebilir)"); return
+        }
         bildir("Güncelleme denetleniyor…")
         kapsam.launch {
             try {
@@ -350,8 +356,8 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
         panel.goster("Yeni sürüm ${s.ad} indiriliyor…")
         kapsam.launch {
             try {
-                withContext(Dispatchers.IO) { Guncelleme.kur(this@AsistanServisi, s) }
-                panel.durum("Kurulum için ekrandaki Yükle'ye basın.")
+                withContext(Dispatchers.IO) { Guncelleme.kur(this@AsistanServisi, s) { y -> panel.durum("Yeni sürüm ${s.ad} indiriliyor… %$y") } }
+                panel.durum("Kurulum için ekrandaki Yükle'ye basın. Ekran gelmediyse Jülide uygulamasını açın.")
             } catch (e: Exception) {
                 panel.durum("Güncelleme yapılamadı: ${e.message}")
             }

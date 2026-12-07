@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import android.widget.Toast
 import okhttp3.OkHttpClient
@@ -27,8 +28,18 @@ object Guncelleme {
         .readTimeout(60, TimeUnit.SECONDS)
         .build()
 
-    @Volatile var kuruluyor = false
-        private set
+    /** Kurulum bu süreden uzun sürdüyse takılmış sayılır (ör. "Yükle" ekranı arka planda açılamadı, cevap hiç gelmedi). */
+    internal const val TAKILMA_MS = 10 * 60_000L
+
+    @Volatile private var baslangic = 0L
+
+    /** Bir kurulum sürüyor mu? Sistemden cevap gelmeden 10 dk geçtiyse HAYIR (yeniden denemeye izin verilir). */
+    val kuruluyor: Boolean get() = suruyor(baslangic, SystemClock.elapsedRealtime())
+
+    internal fun suruyor(baslangicMs: Long, simdiMs: Long): Boolean = baslangicMs > 0L && simdiMs - baslangicMs < TAKILMA_MS
+
+    /** "Yükle" onay ekranı açılamadıysa saklanır; Jülide uygulaması öne gelince (MainActivity.onResume) açılır. */
+    @Volatile var bekleyenOnay: Intent? = null
 
     /** Yeni sürüm varsa döndürür, yoksa null. Arka plan iş parçacığında çağrılmalı. */
     fun denetle(): Surum? {
@@ -54,36 +65,63 @@ object Guncelleme {
     }
 
     /** APK'yı indirir ve kurulum onayını başlatır. Arka plan iş parçacığında çağrılmalı. */
-    fun kur(ctx: Context, s: Surum) {
+    fun kur(ctx: Context, s: Surum, ilerleme: (Int) -> Unit = {}) {
         if (kuruluyor) return
-        kuruluyor = true
+        baslangic = SystemClock.elapsedRealtime()
+        bekleyenOnay = null
         try {
             val yukleyici = ctx.packageManager.packageInstaller
+            // Önceki yarım kalmış/takılmış kurulum oturumlarını temizle (her denemede yeni oturum birikmesin)
+            for (o in yukleyici.mySessions) runCatching { yukleyici.abandonSession(o.sessionId) }
+                .onSuccess { Log.i("TvAsistan", "TANI güncelleme: eski kurulum oturumu ${o.sessionId} bırakıldı") }
             val prm = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
             prm.setAppPackageName(ctx.packageName)
             val id = yukleyici.createSession(prm)
+            Log.i("TvAsistan", "TANI güncelleme: ${s.ad} indiriliyor (oturum $id) ${s.apkUrl}")
             yukleyici.openSession(id).use { oturum ->
-                http.newCall(Request.Builder().url(s.apkUrl).header("User-Agent", "tv-asistan").build()).execute().use { r ->
+                // Toplam süre sınırı: yavaş/askıda bağlantıda sonsuza dek beklemesin
+                val istek = http.newCall(Request.Builder().url(s.apkUrl).header("User-Agent", "tv-asistan").build())
+                istek.timeout().timeout(6, TimeUnit.MINUTES)
+                istek.execute().use { r ->
                     if (!r.isSuccessful) throw IOException("APK indirilemedi (HTTP ${r.code}).")
                     val govde = r.body ?: throw IOException("APK boş.")
-                    oturum.openWrite("tv-asistan.apk", 0, govde.contentLength()).use { cikis ->
-                        govde.byteStream().copyTo(cikis)
+                    val toplam = govde.contentLength()
+                    var yazilan = 0L; var sonYuzde = -1
+                    oturum.openWrite("tv-asistan.apk", 0, toplam).use { cikis ->
+                        govde.byteStream().use { giris ->
+                            val tampon = ByteArray(64 * 1024)
+                            while (true) {
+                                val n = giris.read(tampon)
+                                if (n < 0) break
+                                cikis.write(tampon, 0, n)
+                                yazilan += n
+                                if (toplam > 0) {
+                                    val yuzde = (yazilan * 100 / toplam).toInt()
+                                    if (yuzde >= sonYuzde + 5) { sonYuzde = yuzde; ilerleme(yuzde) }
+                                }
+                            }
+                        }
                         oturum.fsync(cikis)
                     }
+                    Log.i("TvAsistan", "TANI güncelleme: indirildi ${yazilan / 1024} KB / ${if (toplam > 0) "${toplam / 1024} KB" else "?"}")
+                    if (toplam > 0 && yazilan != toplam) throw IOException("APK eksik indi (${yazilan / 1024}/${toplam / 1024} KB).")
                 }
                 val bayrak = PendingIntent.FLAG_UPDATE_CURRENT or
                     (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
                 val pi = PendingIntent.getBroadcast(ctx, id, Intent(ctx, GuncellemeAlici::class.java), bayrak)
                 oturum.commit(pi.intentSender)
+                Log.i("TvAsistan", "TANI güncelleme: kurulum oturumu gönderildi, sistem onayı bekleniyor")
             }
         } catch (e: Exception) {
-            kuruluyor = false
+            Log.w("TvAsistan", "TANI güncelleme: başarısız: ${e.message}")
+            baslangic = 0L
             throw e
         }
     }
 
     internal fun bitti() {
-        kuruluyor = false
+        baslangic = 0L
+        bekleyenOnay = null
     }
 }
 
@@ -98,15 +136,17 @@ class GuncellemeAlici : BroadcastReceiver() {
                     @Suppress("DEPRECATION")
                     i.getParcelableExtra(Intent.EXTRA_INTENT)
                 }
+                Log.i("TvAsistan", "TANI güncelleme: sistem 'Yükle' onayı istiyor (onay=${onay != null})")
                 if (onay != null) {
                     onay.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    // Android arka plandan açmayı SESSİZCE engelleyebilir: sakla, Jülide uygulaması açılınca yeniden açılsın
+                    Guncelleme.bekleyenOnay = onay
                     try {
                         c.startActivity(onay)
                     } catch (e: Exception) {
                         Log.e("TvAsistan", "Kurulum onayı açılamadı", e)
-                        Guncelleme.bitti()
                     }
-                }
+                } else Guncelleme.bitti()
             }
             PackageInstaller.STATUS_SUCCESS -> {
                 Guncelleme.bitti()
