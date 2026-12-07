@@ -264,7 +264,42 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
     private val metinKomut by lazy {
         MetinKomut(anahtar = { ayarlar.geminiAnahtari }, talimat = { araclar.sistemTalimati() },
             calistir = { ad, a -> araclar.calistir(ad, a) },
-            ekran = { araclar.yaziliEkranJpeg() })
+            ekran = { araclar.yaziliEkranJpeg() },
+            soyle = { m -> telefondanSoyle(m) })
+    }
+
+    // ---- YAZILI KOMUT → TV HOPARLÖRÜ: metni Jülide'nin KENDİ sesiyle (Gemini Live) söylet
+    @Volatile private var soyleBekleyen: java.util.concurrent.CountDownLatch? = null
+    @Volatile private var soyleIcinAcildi = false
+    @Volatile private var soyleGonderim = 0L
+
+    /**
+     * komutIsci'den çağrılır (engelleyici). Sesli oturum açıksa metni oturuma verir; kapalıysa kısa süreliğine açar,
+     * söyletir ve konuşma bitince kapatır. Söylendiği, Jülide'nin konuşma turu bitince doğrulanır.
+     */
+    private fun telefondanSoyle(metin: String): org.json.JSONObject {
+        val m = metin.trim().take(600)
+        if (m.isEmpty()) return org.json.JSONObject().put("hata", "Söylenecek metin boş.")
+        if (durum == Durum.BOSTA) { soyleIcinAcildi = true; ana.post { oturumBaslat() } }
+        val sinir = SystemClock.elapsedRealtime() + 20_000
+        while (durum != Durum.DINLIYOR && SystemClock.elapsedRealtime() < sinir) SystemClock.sleep(250)
+        val l = live
+        if (durum != Durum.DINLIYOR || l == null) {
+            if (soyleIcinAcildi) { soyleIcinAcildi = false; ana.post { if (durum != Durum.BOSTA) bitir() } }
+            return org.json.JSONObject().put("hata", "Jülide'nin sesli oturumu açılamadı (mikrofon izni ya da Gemini Live kotası). Metin söylenemedi.")
+        }
+        val bekle = java.util.concurrent.CountDownLatch(1)
+        soyleBekleyen = bekle
+        soyleGonderim = SystemClock.elapsedRealtime()
+        Log.i(ETIKET, "Telefondan sesli söyletme (${m.length} karakter, şaka=$sakaModu)")
+        // Şaka modunda Live zaten duyduğunu AYNEN tekrarlar: yalnız metni ver (talimat da okunmasın)
+        l.metinGonder(if (sakaModu) m else "[TELEFONDAN YAZILI İSTEK] Aşağıdaki metni AYNEN, kelimesi kelimesine, Türkçe ve sesli söyle. " +
+            "Başına ya da sonuna HİÇBİR ŞEY ekleme, araç çağırma:\n«$m»")
+        val konustu = bekle.await(30, java.util.concurrent.TimeUnit.SECONDS)
+        soyleBekleyen = null
+        if (soyleIcinAcildi) { soyleIcinAcildi = false; ana.postDelayed({ if (durum == Durum.DINLIYOR) bitir() }, 2000) }
+        return if (konustu) org.json.JSONObject().put("sonuc", "TV hoparlöründen Jülide'nin sesiyle söylendi: «${m.take(120)}»")
+        else org.json.JSONObject().put("hata", "Metin Jülide'ye verildi ama 30 sn içinde konuşması tamamlanmadı.")
     }
 
     /** Telefondan yazılan komutu sesli oturum açmadan yürütür; ara durumları ve sonucu telefona yazar. */
@@ -1120,6 +1155,8 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
 
     override fun turBitti() {
         oynatici?.turSonu()
+        // Telefondan istenen sesli söyleme: gönderimden SONRA biten ilk model turu = söylendi
+        if (SystemClock.elapsedRealtime() - soyleGonderim > 400) soyleBekleyen?.countDown()
         ana.post {
             yeniTur = true
             aracKorumasi.sifirla()

@@ -22,6 +22,8 @@ class MetinKomut(
     private val calistir: (String, JSONObject) -> JSONObject,
     /** Yazılı modda "ekrana_bak": o anki ekranın JPEG'i (ya da null + neden). Sesli yoldaki gibi görüntü modele gider. */
     private val ekran: () -> Pair<ByteArray?, String> = { null to "Ekran görüntüsü alınamadı." },
+    /** Yazılı modda TV hoparlöründen Jülide'nin KENDİ sesiyle söyletme (sesli oturum üzerinden); sonuç JSON. */
+    private val soyle: ((String) -> JSONObject)? = null,
 ) {
     /**
      * basari: true = son eylem aracı başarıyla çalıştı, false = başarısız ya da komut işlenemedi,
@@ -41,13 +43,24 @@ class MetinKomut(
         // cevap vermedi; 2.0 Flash 1 Haziran 2026'da kapatıldı.
         private val MODELLER = listOf("gemini-3.6-flash", "gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite") // davranış testi: 3.6 14/14, 3.5-lite 13/14
         private const val GECMIS_TUR = 5
+        /** Yalnız yazılı modda: sesli Jülide zaten konuşur, ona bu araç verilmez. */
+        private val SESLI_SOYLE: JSONObject = JSONObject()
+            .put("name", "sesli_soyle")
+            .put("description", "Verilen metni TV HOPARLÖRÜNDEN Jülide'nin kendi sesiyle AYNEN söyler (yazılı komutta cevaplar yalnız telefonda görünür). " +
+                "'Hoparlörden söyle/tekrarla/oku', 'TV'de duyur', şaka modunda tekrarlanacak söz gibi isteklerde kullan.")
+            .put("parameters", JSONObject().put("type", "OBJECT")
+                .put("properties", JSONObject().put("metin", JSONObject().put("type", "STRING").put("description", "Söylenecek metin, kullanıcının verdiği gibi")))
+                .put("required", JSONArray().put("metin")))
         private const val EN_COK_TUR = 8
         private const val KOTA_BEKLEME_MS = 3 * 3600_000L
         private val JSON = "application/json; charset=utf-8".toMediaType()
         private const val EK_TALIMAT = "\n\nYAZILI KOMUT MODU: Kullanıcı telefondan YAZIYLA komut veriyor; sesli konuşma yok. " +
             "Görevi araçlarla yap; sonra ne yaptığını 1-2 kısa Türkçe cümleyle yaz. Araç başarısız olduysa ya da doğrulanmadıysa " +
             "'yaptım/açtım' DEME, ne olduğunu dürüstçe yaz. Belirsizse kısa bir soru sor. Ekranı görmen gerekirse ekrana_bak çağır: " +
-            "görüntü araç sonucunun yanında sana gelir. Geçmişteki [Yapılanlar: ...] notları önceki komutlarda gerçekten yapılanlardır."
+            "görüntü araç sonucunun yanında sana gelir. Geçmişteki [Yapılanlar: ...] notları önceki komutlarda gerçekten yapılanlardır. " +
+            "SENİN YAZDIĞIN CEVAP HOPARLÖRDEN ÇIKMAZ, yalnız telefonda görünür. Kullanıcı bir şeyi TV'de/hoparlörden SESLİ söylemeni, " +
+            "tekrarlamanı, okumanı, duyurmanı isterse (şaka modunda tekrarlanacak söz dahil) → sesli_soyle(metin) çağır; metin kullanıcının " +
+            "verdiği söz AYNEN olsun."
     }
 
     private val http = OkHttpClient.Builder()
@@ -136,7 +149,9 @@ class MetinKomut(
         icerik.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", metin))))
         val govdeSabit = JSONObject()
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", talimat() + EK_TALIMAT))))
-            .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", AracTanimi.bildirimler())))
+            .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", AracTanimi.bildirimler().apply {
+                if (soyle != null) put(SESLI_SOYLE)
+            })))
             .apply { uretimAyari(model)?.let { put("generationConfig", it) } }
         repeat(EN_COK_TUR) {
             val govde = JSONObject(govdeSabit.toString()).put("contents", icerik)
@@ -159,7 +174,11 @@ class MetinKomut(
                 val args = c.optJSONObject("args") ?: JSONObject()
                 ara("Çalışıyor: ${ad.replace('_', ' ')}…")
                 val r = try {
-                    koruma.denetle(ad, args) ?: if (ad == "ekrana_bak") ekranaBak(args, gorseller) else calistir(ad, args)
+                    koruma.denetle(ad, args) ?: when {
+                        ad == "ekrana_bak" -> ekranaBak(args, gorseller)
+                        ad == "sesli_soyle" && soyle != null -> soyle.invoke(args.optString("metin"))
+                        else -> calistir(ad, args)
+                    }
                 } catch (e: Exception) { JSONObject().put("hata", e.message ?: "hata") }
                 val hata = r.optString("hata").takeIf { it.isNotEmpty() }
                 kayitlar += SozDenetcisi.AracKaydi(ad, hata == null, hata)
