@@ -23,3 +23,26 @@ class GezginHakemTest {
         assertNull(GorselGezgin.hakemKarari(null))
     }
 }
+
+/** Gezginin numaralı öğe (erişilebilirlik) seçimi: model numara verir, koordinat tahmini gerekmez. */
+class GezginOgeTest {
+    private val l = listOf(
+        GorselGezgin.Oge(1, "Ara", 100, 50),
+        GorselGezgin.Oge(2, "Kabe'de Hacılar - Resmî", 640, 400),
+    )
+
+    @Test fun gecerliNumaraSecilir() =
+        assertEquals("Kabe'de Hacılar - Resmî", GorselGezgin.ogeSec(JSONObject("""{"eylem":"tikla","oge_no":2}"""), l)?.metin)
+
+    @Test fun gecersizNumaraKoordinataDuser() {
+        assertNull(GorselGezgin.ogeSec(JSONObject("""{"eylem":"tikla","oge_no":9,"nokta_yx":[500,500]}"""), l))
+        assertNull(GorselGezgin.ogeSec(JSONObject("""{"eylem":"tikla","oge_no":0}"""), l))
+        assertNull(GorselGezgin.ogeSec(JSONObject("""{"eylem":"tus","tus":"tamam","oge_no":1}"""), l))
+    }
+
+    @Test fun listeMetniNumaraliVeKisitli() {
+        val m = GorselGezgin.ogeListesi(l)
+        assertEquals(true, m.contains("[2] \"Kabe'de Hacılar - Resmî\""))
+        assertEquals("", GorselGezgin.ogeListesi(emptyList()))
+    }
+}
