@@ -142,6 +142,11 @@ class Ayarlar(ctx: Context) {
         get() = p.getString("ses_tercihi", "") ?: ""
         set(v) = p.edit().putString("ses_tercihi", v).apply()
 
+    /** YouTube "Kim izliyor?" ekranında seçilecek profil adı (ilk başarılı seçimde öğrenilir; boşsa ilk kişisel profil). */
+    var youtubeProfili: String
+        get() = p.getString("youtube_profili", "") ?: ""
+        set(v) = p.edit().putString("youtube_profili", v.take(60)).apply()
+
     /** Duygu uyumu tercihi: -1 = uzaktan ayar, 0 = kapalı, 1 = açık. */
     var duyguTercihi: Int
         get() = p.getInt("duygu_tercihi", -1)

@@ -80,6 +80,8 @@ object AracTanimi {
             ), listOf("ad")))
         .put(fn("icerik_ara", "TV'nin genel içerik araması (tüm uygulamalar). Film/dizi için KULLANMA; abonelikte_ara kullan.",
             listOf(P("sorgu", "STRING", "Aranacak film/dizi/kişi adı")), listOf("sorgu")))
+        .put(fn("youtube_profili", "YouTube açılırken çıkan 'Kim izliyor?' ekranında hangi profilin seçileceğini kaydeder ('YouTube'da Umut profilini kullan', 'YouTube profilim Ayşe'). Boş ad: kayıtlı tercihi siler (ilk kişisel profil seçilir).",
+            listOf(P("ad", "STRING", "Profil adı, ekranda göründüğü gibi")), listOf("ad")))
         .put(fn("youtube_oynat", "YouTube'da istenen videoyu/şarkıyı DOĞRUDAN BAŞLATIR (arama sonucuna tıklamaya gerek yok). 'YouTube'da X'i aç/oynat/çal/izle', 'Tarkan'ın şarkısını aç' gibi isteklerde BUNU kullan. Sonuçtaki diğer videolar listesini de döndürür; kullanıcı 'ikincisini aç' derse sira=2 ile tekrar çağır.",
             listOf(
                 P("sorgu", "STRING", "Ne aranacak, ör. 'Yıldız Tilbe Delikanlım', 'Ahmet Kaya şarkıları'"),
