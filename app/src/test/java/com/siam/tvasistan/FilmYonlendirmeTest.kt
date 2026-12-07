@@ -31,6 +31,30 @@ class FilmYonlendirmeTest {
         assertTrue(f.contains("film_ac KULLANMA"))
     }
 
+    @Test fun youtubeAcmaYoutubeOynataGider() {
+        // akilli_ara YouTube'da yalnız ARAR; aç/oynat/çal isteği oynatıp doğrulayan youtube_oynat'a gitmeli
+        val b = satir("- BAĞLAM")
+        assertTrue(b.contains("youtube_oynat"))
+        assertFalse(b.contains("\"YouTube'dan\") platform'a onu yaz"))
+        assertTrue(aciklama("akilli_ara").contains("youtube_oynat"))
+    }
+
+    @Test fun acikUygulamaFilmKuraliTekYonde() {
+        // Platformsuz film: YouTube/tarayıcı açıkken orada; değilse film_ac. Üç yer de aynı şeyi söylemeli.
+        assertTrue(satir("- FİLM AÇMA").contains("YouTube ya da tarayıcı AÇIKKEN"))
+        assertTrue(aciklama("film_ac").contains("YouTube ya da tarayıcı açıkken"))
+        assertTrue(aciklama("akilli_ara").contains("YouTube/tarayıcı açık değilken"))
+    }
+
+    @Test fun yasalYoksaTarayiciOnerilmez() {
+        val f = satir("- FİLM/DİZİ")
+        assertFalse(f.contains("film_ac filmi bulamazsa"))
+        assertTrue(f.contains("tarayıcıyı ÖNERME"))
+    }
+
+    @Test fun ekrandaGorevTarayiciAramasiOrnegiYok() =
+        assertFalse(satir("- EKRANA BAKARAK GÖREV").contains("ör. tarayıcıda ara"))
+
     @Test fun aracAciklamalariTalimatlaUyumlu() {
         assertTrue(aciklama("film_ac").contains("platform söylediyse KULLANMA"))
         assertTrue(aciklama("akilli_ara").contains("İstisna: platform söylenmeden adı belli bir FİLM istenirse film_ac"))
