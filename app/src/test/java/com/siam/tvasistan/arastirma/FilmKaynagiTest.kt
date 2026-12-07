@@ -47,6 +47,26 @@ class FilmKaynagiTest {
         assertTrue(FilmKaynagi.karar(f, abonelikler) { false } is Karar.Izlenemez)
     }
 
+    @Test fun primeVarsaTvPlusYerinePrime() {
+        val f = FilmKaynagi.eslesen(FilmKaynagi.ayristir(eskiya), "Eşkıya")!!
+        assertTrue(FilmKaynagi.karar(f, abonelikler, tvPlus = true) is Karar.Abonelik)
+    }
+
+    @Test fun yalnizTvPlustaysaKutuyaYonlendirir() {
+        val f = FilmKaynagi.eslesen(FilmKaynagi.ayristir(eskiya), "Eşkıya")!!
+        // Prime uygulaması kurulu değil → TV+ kutusu
+        val k = FilmKaynagi.karar(f, abonelikler, tvPlus = true) { false } as Karar.TvPlus
+        assertTrue(k.teklif.adres.contains("tvplus.com.tr"))
+        // TV+ aboneliği yoksa eskisi gibi bilgi
+        assertTrue(FilmKaynagi.karar(f, abonelikler, tvPlus = false) { false } is Karar.Izlenemez)
+    }
+
+    @Test fun abonelikDisiUcretliPlatformAcilmaz() {
+        // Exxen/Netflix gibi abonelik dışı ücretli platform hiçbir zaman açılacak karar olmaz
+        val f = FilmKaynagi.eslesen(FilmKaynagi.ayristir(kuruOtlar), "Kuru Otlar Üstüne")!!
+        assertTrue(FilmKaynagi.karar(f, abonelikler, tvPlus = true) is Karar.Izlenemez)
+    }
+
     @Test fun aboneOlunmayanPlatformBilgiOlarakDoner() {
         val f = FilmKaynagi.eslesen(FilmKaynagi.ayristir(kuruOtlar), "Kuru Otlar Üstüne")!!
         val k = FilmKaynagi.karar(f, abonelikler) as Karar.Izlenemez

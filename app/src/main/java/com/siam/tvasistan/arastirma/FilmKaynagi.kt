@@ -28,6 +28,8 @@ object FilmKaynagi {
         data class Abonelik(val film: Film, val teklif: Teklif, val uygulama: String) : Karar()
         /** Ücretsiz/reklamlı yasal platformda (web adresi) aç. */
         data class Ucretsiz(val film: Film, val teklif: Teklif) : Karar()
+        /** Kullanıcının TV+ aboneliğinde (HDMI'deki Turkcell kutusu; Jülide kutu ekranını göremez, kullanıcı açar). */
+        data class TvPlus(val film: Film, val teklif: Teklif) : Karar()
         /** Film yasal olarak izlenebilir değil (ya da yalnız aboneliği olmayan/kiralık platformlarda): bilgi ver. */
         data class Izlenemez(val film: Film, val nerede: List<String>, val fragmanVar: Boolean) : Karar()
     }
@@ -112,17 +114,26 @@ object FilmKaynagi {
     fun fragmanAdiMi(ad: String): Boolean =
         Regex("fragman|trailer|teaser|tan[iı]t[iı]m|tizer|klip|kamera arkas", RegexOption.IGNORE_CASE).containsMatchIn(ad)
 
-    fun karar(f: Film, abonelikler: List<String>, kurulu: (String) -> Boolean = { true }): Karar {
+    private val TVPLUS_TEKNIK = setOf("turkcelltvplus")
+
+    /**
+     * Öncelik: abonelikteki UYGULAMA (açıp ekranda doğrulanabilir) → ücretsiz/reklamlı yasal yayın → TV+ kutusu
+     * ([tvPlus] = kullanıcının TV+ aboneliği var) → izlenemez (yalnız bilgi). Abonelik DIŞI ücretli platformlar asla açılmaz.
+     */
+    fun karar(f: Film, abonelikler: List<String>, tvPlus: Boolean = false, kurulu: (String) -> Boolean = { true }): Karar {
         val izle = f.teklifler.filter { it.tur in IZLE_TURLERI }
         // 1) Kullanıcının abonelikleri (ayardaki sırayla)
         for (ab in abonelikler) {
             val anahtar = ABONELIK_TEKNIK.keys.firstOrNull { normal(ab).replace(" ", "").contains(it.replace("+", "")) || normal(ab).contains(it) } ?: continue
             val teknik = ABONELIK_TEKNIK.getValue(anahtar)
+            if (teknik == TVPLUS_TEKNIK) continue   // TV+ bir uygulama değil, kutu: aşağıda ayrıca
             val t = izle.firstOrNull { it.teknik in teknik && it.tur == "FLATRATE" } ?: continue
             if (kurulu(ab)) return Karar.Abonelik(f, t, ab)
         }
         // 2) Ücretsiz / reklamlı yasal yayın
         izle.firstOrNull { it.tur == "FREE" || it.tur == "ADS" }?.let { return Karar.Ucretsiz(f, it) }
+        // 2b) TV+ kutusu (abonelik)
+        if (tvPlus) izle.firstOrNull { it.teknik in TVPLUS_TEKNIK && it.tur == "FLATRATE" }?.let { return Karar.TvPlus(f, it) }
         // 3) İzlenemez: nerede var (abonelik dışı / kiralık / satın alma)
         val nerede = f.teklifler.map {
             it.platform + when (it.tur) { "RENT" -> " (kiralık)"; "BUY" -> " (satın alma)"; "FLATRATE" -> " (abonelik)"; else -> "" }

@@ -40,7 +40,7 @@ Claude Code, Codex ve diğer kod ajanları için proje kuralları. ECC (affaan-m
 - [ ] "Televizyonu kapat" önce "kapatayım mı?" diye sorar ("sayfayı kapat" TV'yi kapatmaz).
 - [ ] Hızlı yol (kanal, HDMI, ses, medya) LLM beklemeden yerelde çalışır.
 - [ ] Platform söylenmezse açık uygulamada arar; birden çok platform mümkünse önce sorar.
-- [ ] Film aramaları yalnız Prime Video ve TOD (+ YouTube/Tarayıcı); müzik YouTube veya Spotify.
+- [ ] Film: `film_ac` JustWatch'ta bütün YASAL platformlara bakar; yalnız aboneliktekileri (Prime Video, TOD uygulaması; TV+ kutusu → kullanıcıya sorar) ve ücretsiz/reklamlı yasal yayını açar. Abonelik dışı ücretli platform (Exxen, Netflix…) açılmaz/aranmaz, yalnız bilgi verilir. Lisanssız siteyi Jülide seçmez; tarayıcıda siteyi kullanıcı seçer. Müzik YouTube veya Spotify.
 - [ ] Kanal hafızası, kalabalık modu (varsayılan KAPALI), "Jülide" uyandırma (varsayılan KAPALI), şaka modu bozulmadı.
 - [ ] Devre dışı bırakma / kaldırma düğmelerine Jülide basmaz.
 
