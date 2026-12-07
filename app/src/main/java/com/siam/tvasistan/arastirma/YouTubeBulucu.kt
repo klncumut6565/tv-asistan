@@ -8,7 +8,18 @@ import java.net.URLEncoder
  * Reklam, kısa video (shorts) ve canlı yayın kayıtları elenir.
  */
 object YouTubeBulucu {
-    data class Video(val id: String, val baslik: String, val kanal: String?)
+    /** sureSn/tarih/izlenme sonuç sayfasında yoksa null (uydurulmaz). */
+    data class Video(
+        val id: String, val baslik: String, val kanal: String?,
+        val sureSn: Int? = null, val tarih: String? = null, val izlenme: String? = null,
+    )
+
+    /** "9:58" / "1:02:03" → saniye; değilse null. */
+    fun saniye(s: String): Int? {
+        val p = s.trim().split(":")
+        if (p.size !in 2..3 || p.any { it.isEmpty() || !it.all(Char::isDigit) }) return null
+        return p.fold(0) { t, x -> t * 60 + x.toInt() }
+    }
 
     fun bul(sorgu: String): List<Video> {
         val q = URLEncoder.encode(sorgu.trim().take(150), "UTF-8")
@@ -41,14 +52,18 @@ object YouTubeBulucu {
             val id = m.groupValues[1]
             if (!gorulen.add(id)) continue
             // Yalnız BU videonun kaydı (sonraki videonun "canlı" işareti karışmasın)
-            val son = minOf(html.length, m.range.first + 6000, eslesmeler.getOrNull(n + 1)?.range?.first ?: Int.MAX_VALUE)
+            val son = minOf(html.length, m.range.first + 12000, eslesmeler.getOrNull(n + 1)?.range?.first ?: Int.MAX_VALUE)
             val parca = html.substring(m.range.first, son)
             val baslik = Regex("\"title\":\\{\"runs\":\\[\\{\"text\":\"((?:[^\"\\\\]|\\\\.)*)\"").find(parca)?.groupValues?.get(1)
                 ?: Regex("\"title\":\\{\"accessibility\".*?\"label\":\"((?:[^\"\\\\]|\\\\.)*)\"").find(parca)?.groupValues?.get(1)
                 ?: continue
             if (parca.contains("\"BADGE_STYLE_TYPE_LIVE_NOW\"")) continue // canlı yayın
+            if (parca.contains("\"/shorts/") || parca.contains("\"reelWatchEndpoint\"")) continue // kısa video (Shorts)
             val kanal = Regex("\"ownerText\":\\{\"runs\":\\[\\{\"text\":\"((?:[^\"\\\\]|\\\\.)*)\"").find(parca)?.groupValues?.get(1)
-            l += Video(id, coz(baslik), kanal?.let { coz(it) })
+            val sure = Regex("\"lengthText\":\\{.{0,300}?\"simpleText\":\"([0-9:]+)\"").find(parca)?.groupValues?.get(1)?.let { saniye(it) }
+            val tarih = Regex("\"publishedTimeText\":\\{\"simpleText\":\"((?:[^\"\\\\]|\\\\.)*)\"").find(parca)?.groupValues?.get(1)
+            val izlenme = Regex("\"viewCountText\":\\{\"simpleText\":\"((?:[^\"\\\\]|\\\\.)*)\"").find(parca)?.groupValues?.get(1)
+            l += Video(id, coz(baslik), kanal?.let { coz(it) }, sure, tarih?.let { coz(it) }, izlenme?.let { coz(it) })
             if (l.size >= 8) break
         }
         return l

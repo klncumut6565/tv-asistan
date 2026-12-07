@@ -26,6 +26,19 @@ class YouTubeBulucuTest {
         assertEquals("Yıldız Tilbe", l[0].kanal)
     }
 
+    @Test fun shorts_elenir_sure_ve_tarih_okunur() {
+        val html = """{"contents":[
+            {"videoRenderer":{"videoId":"SHORT000001","title":{"runs":[{"text":"Gol! #shorts"}]},"navigationEndpoint":{"commandMetadata":{"webCommandMetadata":{"url":"/shorts/SHORT000001"}}}}},
+            {"videoRenderer":{"videoId":"OZET0000001","title":{"runs":[{"text":"Real Betis 1-2 Real Madrid | Maç Özeti"}]},"publishedTimeText":{"simpleText":"2 gün önce"},"lengthText":{"accessibility":{"accessibilityData":{"label":"9 dakika, 58 saniye"}},"simpleText":"9:58"},"viewCountText":{"simpleText":"1.234.567 görüntüleme"},"ownerText":{"runs":[{"text":"beIN SPORTS Türkiye"}]}}}
+        ]}"""
+        val l = YouTubeBulucu.sonucAyristir(html)
+        assertEquals(listOf("OZET0000001"), l.map { it.id })
+        assertEquals(598, l[0].sureSn)
+        assertEquals("2 gün önce", l[0].tarih)
+        assertEquals(3723, YouTubeBulucu.saniye("1:02:03"))
+        assertNull(YouTubeBulucu.saniye("canlı"))
+    }
+
     @Test fun bos_sayfa_bos_liste() {
         assertTrue(YouTubeBulucu.sonucAyristir("<html></html>").isEmpty())
     }

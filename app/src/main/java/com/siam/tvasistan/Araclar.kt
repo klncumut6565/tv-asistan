@@ -181,7 +181,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             "youtube_oynat" -> youtubeOynat(a.optString("sorgu"), a.optInt("sira", 1))
             "youtube_profili" -> a.optString("ad").trim().let { ad ->
                 ayar.youtubeProfili = ad
-                tamam(if (ad.isEmpty()) "YouTube profil tercihi silindi; 'Kim izliyor?' ekranında ilk kişisel profil seçilecek." else "YouTube'da '$ad' profili seçilecek (kaydedildi).")
+                tamam(if (ad.isEmpty()) "YouTube profil tercihi silindi; 'Kim izliyor?' ekranında tek kişisel profil varsa o seçilecek, birden çoksa kullanıcıya sorulacak." else "YouTube'da '$ad' profili seçilecek (kaydedildi).")
             }
             "web_ara" -> webAra(a.optString("sorgu"))
             "url_ac" -> urlAc(a.optString("url"))
@@ -1012,15 +1012,30 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
     }
 
     @Volatile private var sonYtSorgu = ""
-    @Volatile private var sonYtSonuclar: List<com.siam.tvasistan.arastirma.YouTubeBulucu.Video> = emptyList()
+    /** Son sorgunun PUANLANMIŞ adayları (sıra = kullanıcıya gösterilen sıra; "ikincisini aç" buna göre). */
+    @Volatile private var sonYtSonuclar: List<com.siam.tvasistan.arastirma.YouTubeSecici.Aday> = emptyList()
 
     /** Video kimliğini bulup YouTube uygulamasına doğrudan açtırır; açıldığını doğrular. */
     private fun youtubeOynat(q: String, sira: Int): JSONObject {
         if (q.isBlank()) return hata("Ne açılacağı belirtilmedi.")
         val yt = Uygulamalar.bul(s, "YouTube").firstOrNull { it.paket.contains("youtube", true) && !it.paket.contains("music", true) }?.paket
             ?: return hata(if (Uygulamalar.bul(s, "YouTube", pasifDahil = true).isNotEmpty()) "YouTube Jülide ayarlarında PASİF yapılmış." else "YouTube TV'de kurulu değil.")
-        val sonuclar = if (q.equals(sonYtSorgu, true) && sonYtSonuclar.isNotEmpty()) sonYtSonuclar
-            else com.siam.tvasistan.arastirma.YouTubeBulucu.bul(q).also { sonYtSorgu = q; sonYtSonuclar = it }
+        val onbellekte = q.equals(sonYtSorgu, true) && sonYtSonuclar.isNotEmpty()
+        val sonuclar = if (onbellekte) sonYtSonuclar
+            else com.siam.tvasistan.arastirma.YouTubeSecici.sirala(q, com.siam.tvasistan.arastirma.YouTubeBulucu.bul(q)).also { l ->
+                // Aynı listede iki değişken: önce sonuçlar, sonra sorgu (yarım güncellemede eski sorgu yeni listeyle eşleşmez)
+                sonYtSonuclar = l; sonYtSorgu = q
+                Log.i("TvAsistan", "TANI youtube aday: '$q' → ${l.size} sonuç")
+                l.forEach { a -> Log.i("TvAsistan", "TANI youtube aday: puan=${a.puan} yt#${a.sira} ${if (a.guvenli) "GÜVENLİ" else "zayıf"} '${a.video.baslik.take(70)}' (${a.video.kanal ?: "-"}, ${a.video.sureSn ?: "?"} sn) — ${a.gerekce}") }
+            }
+        val digerleri = JSONArray(sonuclar.mapIndexed { n, x -> "${n + 1}. ${x.video.baslik.take(70)}${x.video.kanal?.let { " ($it)" } ?: ""}" })
+        // Kullanıcı sıra söylemediyse ve en iyi aday bile isteğe yeterince uymuyorsa körlemesine açma: YouTube'da ara, ekrana bakarak seç
+        if (sonuclar.isNotEmpty() && sira <= 1 && !sonuclar.first().guvenli) {
+            Log.i("TvAsistan", "TANI youtube aday: en iyi aday zayıf (puan=${sonuclar.first().puan}); ekranda aranıp görselle seçilecek")
+            val y = youtubeAra(q)
+            if (y.has("hata")) return hata("'$q' için güvenilir eşleşme yok ve YouTube araması açılamadı: ${y.optString("hata")}$ACILMADI").put("diger_sonuclar", digerleri)
+            return youtubeTamamla(q, null, q, yt).put("diger_sonuclar", digerleri)
+        }
         if (sonuclar.isEmpty()) {
             // Video kimliği bulunamadı: YouTube'da ara, sonuçlardan en uygununu EKRANA BAKARAK seç ve oynat
             val y = youtubeAra(q)
@@ -1028,11 +1043,11 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             return youtubeTamamla(q, null, q, yt)
         }
         val i = (sira - 1).coerceIn(0, sonuclar.size - 1)
-        val v = sonuclar[i]
+        val v = sonuclar[i].video
+        Log.i("TvAsistan", "TANI youtube seçilen: #${i + 1} ${v.id} '${v.baslik.take(70)}' (önbellek=$onbellekte)")
         if (!ytIzle(yt, v.id)) return hata("YouTube video açma isteğini kabul etmedi.$ACILMADI")
         var b = 0
         while (s.aktifPaket != yt && b < 25) { SystemClock.sleep(200); b++ }
-        val digerleri = JSONArray(sonuclar.mapIndexed { n, x -> "${n + 1}. ${x.baslik.take(70)}${x.kanal?.let { " ($it)" } ?: ""}" })
         return youtubeTamamla(q, v.id, v.baslik + (v.kanal?.let { " — $it" } ?: ""), yt).put("diger_sonuclar", digerleri)
     }
 
@@ -1047,7 +1062,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
      */
     private fun youtubeTamamla(sorgu: String, videoId: String?, beklenen: String, yt: String): JSONObject {
         val am = s.getSystemService(AudioManager::class.java)
-        var profilDenendi = false; var aramaDenendi = false; var yenidenAcildi = false
+        var profilDeneme = 0; var profilTekrarOkundu = false; var aramaDenendi = false; var yenidenAcildi = false
         var son: GorselGezgin.YtDurum? = null
         SystemClock.sleep(2500)
         repeat(6) { adim ->
@@ -1058,15 +1073,31 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
                 "hedef_oynuyor" -> return tamam("Video OYNUYOR (ekranda yapay zekayla doğrulandı): ${d.gorunenBaslik.ifBlank { beklenen }}. Kullanıcıya adıyla kısaca söyle.")
                 "reklam" -> return tamam("Önce REKLAM oynuyor; ardından '$beklenen' başlayacak (ekranda doğrulandı).")
                 "profil_secimi" -> {
-                    if (profilDenendi) return hata("YouTube profil ekranında kaldı; profil seçilemedi (görünen: ${d.profiller.joinToString().ifBlank { "okunamadı" }}).$ACILMADI")
-                    profilDenendi = true
-                    val ad = youtubeProfilSec(d.profiller)
-                        ?: return hata("YouTube 'Kim izliyor?' ekranında profil seçilemedi (görünen: ${d.profiller.joinToString().ifBlank { "okunamadı" }}). Kullanıcıya hangi profili istediğini sor.$ACILMADI")
-                    Log.i("TvAsistan", "YouTube profili seçildi: $ad")
-                    SystemClock.sleep(2500)
-                    // Profil ekranı ilk açma isteğini yuttu: videoyu/aramayı yeniden aç
-                    if (videoId != null) ytIzle(yt, videoId) else youtubeAra(sorgu)
-                    SystemClock.sleep(3000)
+                    val tercih = ayar.youtubeProfili
+                    val k = com.siam.tvasistan.arastirma.YouTubeSecici.profilKarari(d.profiller, tercih)
+                    // Adlar okunamadı ama kayıtlı tercih var: görselle doğrudan o adı aramayı dene
+                    val ad = k.ad ?: tercih.takeIf { it.isNotBlank() && k.sorulacak.isEmpty() && profilTekrarOkundu }
+                    Log.i("TvAsistan", "TANI youtube profil: görünen=${d.profiller} tercih=${tercih.ifBlank { "-" }} seçilecek=${ad ?: "-"} sorulacak=${k.sorulacak} deneme=$profilDeneme")
+                    when {
+                        ad != null -> {
+                            if (profilDeneme >= 2) return hata("YouTube 'Kim izliyor?' ekranında '$ad' profili iki denemede seçilemedi (görünen: ${d.profiller.joinToString().ifBlank { "okunamadı" }}).$ACILMADI")
+                            profilDeneme++
+                            if (youtubeProfilSec(ad)) {
+                                Log.i("TvAsistan", "TANI youtube profil: '$ad' seçildi")
+                                if (tercih.isBlank()) ayar.youtubeProfili = ad
+                                SystemClock.sleep(2500)
+                                // Profil ekranı ilk açma isteğini yuttu: videoyu/aramayı yeniden aç
+                                if (videoId != null) ytIzle(yt, videoId) else youtubeAra(sorgu)
+                                SystemClock.sleep(3000)
+                            } else { Log.w("TvAsistan", "TANI youtube profil: '$ad' seçilemedi, tekrar bakılacak"); SystemClock.sleep(1000) }
+                        }
+                        k.sorulacak.isNotEmpty() -> return hata("YouTube 'Kim izliyor?' ekranında ${if (tercih.isNotBlank()) "kayıtlı '$tercih' profili yok; " else ""}" +
+                            "profiller: ${k.sorulacak.joinToString()}. Rastgele profil SEÇME: kullanıcıya hangisi olduğunu sor, cevabı youtube_profili(ad) ile kaydet, " +
+                            "sonra youtube_oynat'ı aynı sorguyla tekrar çağır.$ACILMADI")
+                        !profilTekrarOkundu -> { profilTekrarOkundu = true; SystemClock.sleep(1500) }   // adlar okunamadı: bir kez daha bak
+                        else -> return hata("YouTube 'Kim izliyor?' ekranında profil adları okunamadı; rastgele seçmedim. Kullanıcıya profil adını sor, " +
+                            "youtube_profili(ad) ile kaydet, sonra youtube_oynat'ı tekrar çağır.$ACILMADI")
+                    }
                 }
                 "duraklatildi" -> { tekBas("tamam"); SystemClock.sleep(1500) }
                 "giris_gerekli" -> return hata("YouTube oturum açma istiyor; bunu kullanıcının yapması gerekiyor.$ACILMADI")
@@ -1079,7 +1110,8 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
                         aramaDenendi = true
                         if (d.durum != "arama_sonuclari") { youtubeAra(sorgu); SystemClock.sleep(3000) }
                         val g = gorselGezgin.yurut("YouTube arama sonuçlarındasın: '$sorgu' ile EN İYİ eşleşen VİDEOYU seç ve oynat. Başlığa ve kanal " +
-                            "adına bak; Shorts, reklam/sponsorlu, kanal sayfası ve oynatma listesi SEÇME. Odak çerçevesini yön tuşlarıyla videoya getir, " +
+                            "adına bak: istekteki adların HEPSİ başlıkta olmalı; özet istendiyse tam maç, tam maç istendiyse özet seçme; tepki/oyun/cover/tahmin " +
+                            "videolarını seçme. Shorts, reklam/sponsorlu, kanal sayfası ve oynatma listesi SEÇME. Odak çerçevesini yön tuşlarıyla videoya getir, " +
                             "tamam'a bas. Video oynamaya başlayınca bitti.", 10)
                         Log.i("TvAsistan", "YouTube sonuç seçimi: basarili=${g.basarili} ${g.mesaj}")
                         SystemClock.sleep(2000)
@@ -1094,19 +1126,10 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         return hata("YouTube'da '$beklenen' başlatılamadı. Son ekran: ${son?.gerekce ?: "bilinmiyor"}.$ACILMADI")
     }
 
-    /** "Kim izliyor?": kayıtlı tercih varsa o, yoksa Misafir/Çocuk/Hesap ekle OLMAYAN ilk profil; ilk başarılı seçim hatırlanır. */
-    private fun youtubeProfilSec(profiller: List<String>): String? {
-        val tercih = ayar.youtubeProfili
-        val gecersiz = Regex("(?i)misafir|guest|çocuk|cocuk|kids|hesap ekle|add account|ekle|yönet|manage")
-        val ad = profiller.firstOrNull { tercih.isNotBlank() && Uygulamalar.normal(it) == Uygulamalar.normal(tercih) }
-            ?: profiller.firstOrNull { !gecersiz.containsMatchIn(it) }
-        val hedef = if (ad != null) "YouTube 'Kim izliyor?' ekranındasın: '$ad' profilini seç (odak çerçevesini yön tuşlarıyla '$ad' üzerine getir ve tamam'a bas). Profil seçilip ekran değişince bitti."
-            else "YouTube 'Kim izliyor?' ekranındasın: Misafir, Çocuklar ve Hesap ekle OLMAYAN ilk kişisel profili seç (yön tuşları + tamam). Profil seçilip ekran değişince bitti."
-        val g = gorselGezgin.yurut(hedef, 6)
-        if (!g.basarili) return null
-        if (ad != null && tercih.isBlank()) ayar.youtubeProfili = ad
-        return ad ?: "ilk kişisel profil"
-    }
+    /** "Kim izliyor?" ekranında ADI BELLİ profili seçer (hangi profilin seçileceğine YouTubeSecici.profilKarari karar verir). */
+    private fun youtubeProfilSec(ad: String): Boolean =
+        gorselGezgin.yurut("YouTube 'Kim izliyor?' ekranındasın: '$ad' profilini seç (odak çerçevesini yön tuşlarıyla '$ad' üzerine getir ve " +
+            "tamam'a bas). Başka profile, Misafir'e, Çocuklar'a ya da Hesap ekle'ye BASMA. Profil seçilip ekran değişince bitti.", 6).basarili
 
     private fun youtubeAra(q: String): JSONObject {
         if (q.isBlank()) return hata("Arama metni boş.")
