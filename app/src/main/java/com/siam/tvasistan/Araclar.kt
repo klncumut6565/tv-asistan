@@ -44,7 +44,7 @@ class Araclar(private val s: AsistanServisi) {
     val imlec = Imlec(s)
 
     /** Kanal+/Kanal−/rakam tuşları (TV'nin kendi ağ hata ayıklaması üzerinden). */
-    val adb = Adb(s)
+    val adb = Adb(s).also { uyku.adb = it }
     private val ayar = Ayarlar(s)
 
     /** "Kanal listesini göster": öğrenilen kanallar ekranda. */

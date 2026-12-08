@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import android.widget.Toast
@@ -22,6 +23,9 @@ import android.widget.Toast
 class Uyku(private val s: AsistanServisi) {
 
     private val ana = Handler(Looper.getMainLooper())
+
+    /** Kilit eylemi TV'yi uyutmazsa denenecek gerçek tuşlar için (Araclar atar). */
+    @Volatile var adb: Adb? = null
 
     /** Zamanlayıcının dolacağı an (SystemClock.elapsedRealtime). 0 = kurulu değil. */
     @Volatile private var hedef = 0L
@@ -49,11 +53,37 @@ class Uyku(private val s: AsistanServisi) {
      */
     fun hemenKapat(adb: Adb? = null) {
         if (s.durum != AsistanServisi.Durum.BOSTA) s.bitir()
+        ana.postDelayed({ uyutVeDogrula(adb ?: this.adb, "telefon") }, 300)
+    }
+
+    /**
+     * Kilit eylemi bazı TV'lerde (Vestel) "başarılı" dönüp TV'yi UYUTMAYABİLİR. Bu yüzden 2,5 sn sonra ekranın gerçekten
+     * kapandığı denetlenir; hâlâ açıksa sırayla gerçek SLEEP (223), o da olmazsa POWER (26) tuşu (ADB) gönderilir.
+     * Tuşlar YALNIZ ekran hâlâ açıkken gönderilir (kapalı TV'yi yeniden açmaz).
+     */
+    private fun uyutVeDogrula(adb: Adb?, kaynak: String) {
+        val pm = s.getSystemService(PowerManager::class.java)
+        val kilit = destekleniyor() && s.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
+        Log.i(ETIKET, "TANI uyutma ($kaynak): kilit eylemi=${if (kilit) "gönderildi" else "BAŞARISIZ"}")
         ana.postDelayed({
-            val oldu = destekleniyor() && s.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
-            Log.i(ETIKET, "TV hemen uyutma: ${if (oldu) "gönderildi" else "BAŞARISIZ, ADB SLEEP deneniyor"}")
-            if (!oldu && adb != null) Thread { try { adb.tuslar(listOf(223)) } catch (e: Exception) { Log.w(ETIKET, "ADB SLEEP: ${e.message}") } }.start()
-        }, 300)
+            if (pm?.isInteractive == false) { Log.i(ETIKET, "TANI uyutma ($kaynak): ekran kapandı"); return@postDelayed }
+            if (adb == null) {
+                Log.w(ETIKET, "TANI uyutma ($kaynak): ekran hâlâ açık, ADB yok")
+                Toast.makeText(s, "Jülide: TV bu yolla kapatılamadı.", Toast.LENGTH_LONG).show()
+                return@postDelayed
+            }
+            Thread {
+                for (tus in listOf(223, 26)) {
+                    if (pm?.isInteractive == false) break
+                    Log.w(ETIKET, "TANI uyutma ($kaynak): ekran hâlâ açık → ADB tuş $tus")
+                    try { adb.tuslar(listOf(tus)) } catch (e: Exception) { Log.w(ETIKET, "TANI uyutma: ADB $tus: ${e.message}") }
+                    SystemClock.sleep(2500)
+                }
+                val kapandi = pm?.isInteractive == false
+                Log.i(ETIKET, "TANI uyutma ($kaynak): sonuç ${if (kapandi) "ekran kapandı" else "HÂLÂ AÇIK"}")
+                if (!kapandi) ana.post { Toast.makeText(s, "Jülide: TV kapatılamadı (ADB bağlantısını kontrol edin).", Toast.LENGTH_LONG).show() }
+            }.start()
+        }, 2500)
     }
 
     fun kapatmayaBasla(gecikmeMs: Long = VEDA_MS) {
@@ -70,11 +100,7 @@ class Uyku(private val s: AsistanServisi) {
         }
         if (s.durum != AsistanServisi.Durum.BOSTA) s.bitir()
         // bitir() oturum sonunda medyayı yeniden başlatabilir; uyku ondan sonra gelsin.
-        ana.postDelayed({
-            val oldu = destekleniyor() && s.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
-            Log.i(ETIKET, "TV uyutma: ${if (oldu) "gönderildi" else "BAŞARISIZ"}")
-            if (!oldu) Toast.makeText(s, "Jülide: TV bu yolla kapatılamadı.", Toast.LENGTH_LONG).show()
-        }, 900)
+        ana.postDelayed({ uyutVeDogrula(adb, "sesli/zamanlayıcı") }, 900)
     }
 
     /** [dakika] sonra TV'yi kapatır. Önceki zamanlayıcının yerine geçer. */
