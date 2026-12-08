@@ -78,6 +78,7 @@ class GeminiLive(private val d: Dinleyici) {
         @Volatile private var sonCalisan: String? = null
         /** Google Arama aracını kabul etmeyen model/sürüm çiftleri (bir kez denenir, sonra aramasız bağlanılır). */
         private val aramasizlar = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+        private const val YERLESIK_ARAMA = false
         /** Kotası dolan modeller → ne zamana kadar sona atılacağı (ms). */
         private val kotaDolu = java.util.concurrent.ConcurrentHashMap<String, Long>()
         private val ORTAK_HTTP: OkHttpClient by lazy {
@@ -136,7 +137,10 @@ class GeminiLive(private val d: Dinleyici) {
         for (m in sira) {
             for (s in surumler) {
                 val anahtarCift = "${m.ad}/$s"
-                val denemeler = if (anahtarCift in aramasizlar) listOf(false) else listOf(true, false)
+                // Yerleşik Google Araması ücretsiz katmanda Live modellerde KULLANILAMIYOR: bağlantı kabul edilse de model
+                // aramayı denediğinde hata alıp "erişemedim" diyordu. Bilgi soruları internette_arastir'a (Gemini 2.5 Flash +
+                // Google, ücretsiz 500/gün) gider. Ücretli plana geçilirse YERLESIK_ARAMA = true yapılabilir.
+                val denemeler = if (!YERLESIK_ARAMA || anahtarCift in aramasizlar) listOf(false) else listOf(true, false)
                 for (arama in denemeler) {
                     try {
                         tekBaglanti(anahtar, s, m, talimat, araclar, arama)
