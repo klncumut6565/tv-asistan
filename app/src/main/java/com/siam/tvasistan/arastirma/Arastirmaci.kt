@@ -35,22 +35,26 @@ object Arastirmaci {
         else -> 12 * 3600_000L
     }
 
-    /** [anahtar] verilirse önce Gemini 2.5 Flash + Google araması (ücretsiz kota) denenir; olmazsa eski yol. */
+    /** Google'a dayalı cevap (test için değiştirilebilir): (apiAnahtari, sorgu, guncellik, baglam) → paket ya da null. */
+    internal var googleArama: (String, String, String, String) -> JSONObject? = GeminiArama::ara
+
+    /** [anahtar] = Gemini API anahtarı; verilirse önce Gemini 2.5 Flash + Google araması (ücretsiz kota), olmazsa eski yol. */
     fun arastir(sorguHam: String, guncellik: String = "yakin", konu: String = "genel", baglam: String = "", anahtar: String = ""): JSONObject {
         val sorgu = Kaynak.normalSorgu(sorguHam)
         if (sorgu.length < 2) return JSONObject().put("hata", "Arama metni boş.")
         val g = guncellik.takeIf { it in setOf("anlik", "yakin", "kalici") } ?: "yakin"
-        val anahtar = "$g|$konu|${sorgu.lowercase(TR)}"
+        // DİKKAT: önbellek anahtarı API anahtarı DEĞİLDİR (önceden aynı adla gölgeleniyordu → Google'a yanlış anahtar gidiyordu)
+        val onbellekAnahtari = "$g|$konu|${sorgu.lowercase(TR)}"
         synchronized(onbellek) {
-            onbellek[anahtar]?.takeIf { System.currentTimeMillis() - it.zaman < ttl(g) }?.let {
+            onbellek[onbellekAnahtari]?.takeIf { System.currentTimeMillis() - it.zaman < ttl(g) }?.let {
                 return JSONObject(it.sonuc.toString()).put("onbellekten", true)
             }
         }
-        val sonuc = GeminiArama.ara(anahtar, tarihliSorgu(sorgu), g, baglam) ?: try { calis(sorgu, g, konu, baglam) } catch (e: Exception) {
+        val sonuc = googleArama(anahtar, tarihliSorgu(sorgu), g, baglam) ?: try { calis(sorgu, g, konu, baglam) } catch (e: Exception) {
             JSONObject().put("hata", "Araştırma yapılamadı: ${e.message}").put("kanit_duzeyi", KanitDuzeyi.YETERSIZ.kod)
                 .put("not", "Kullanıcıya bilgiyi doğrulayamadığını söyle; tahmin yürütme.")
         }
-        if (!sonuc.has("hata")) synchronized(onbellek) { onbellek[anahtar] = Kayit(System.currentTimeMillis(), sonuc) }
+        if (!sonuc.has("hata")) synchronized(onbellek) { onbellek[onbellekAnahtari] = Kayit(System.currentTimeMillis(), sonuc) }
         return sonuc
     }
 
