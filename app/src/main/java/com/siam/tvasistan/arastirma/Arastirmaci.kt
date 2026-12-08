@@ -35,7 +35,8 @@ object Arastirmaci {
         else -> 12 * 3600_000L
     }
 
-    fun arastir(sorguHam: String, guncellik: String = "yakin", konu: String = "genel", baglam: String = ""): JSONObject {
+    /** [anahtar] verilirse önce Gemini 2.5 Flash + Google araması (ücretsiz kota) denenir; olmazsa eski yol. */
+    fun arastir(sorguHam: String, guncellik: String = "yakin", konu: String = "genel", baglam: String = "", anahtar: String = ""): JSONObject {
         val sorgu = Kaynak.normalSorgu(sorguHam)
         if (sorgu.length < 2) return JSONObject().put("hata", "Arama metni boş.")
         val g = guncellik.takeIf { it in setOf("anlik", "yakin", "kalici") } ?: "yakin"
@@ -45,7 +46,7 @@ object Arastirmaci {
                 return JSONObject(it.sonuc.toString()).put("onbellekten", true)
             }
         }
-        val sonuc = try { calis(sorgu, g, konu, baglam) } catch (e: Exception) {
+        val sonuc = GeminiArama.ara(anahtar, tarihliSorgu(sorgu), g, baglam) ?: try { calis(sorgu, g, konu, baglam) } catch (e: Exception) {
             JSONObject().put("hata", "Araştırma yapılamadı: ${e.message}").put("kanit_duzeyi", KanitDuzeyi.YETERSIZ.kod)
                 .put("not", "Kullanıcıya bilgiyi doğrulayamadığını söyle; tahmin yürütme.")
         }

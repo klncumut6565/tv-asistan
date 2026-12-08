@@ -157,7 +157,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
     private fun calistirIc(ad: String, a: JSONObject): JSONObject = try {
         when (ad) {
             "internette_arastir", "internette_ara" -> com.siam.tvasistan.arastirma.Arastirmaci.arastir(
-                a.optString("sorgu"), a.optString("guncellik", "yakin"), a.optString("konu", "genel"), a.optString("baglam"))
+                a.optString("sorgu"), a.optString("guncellik", "yakin"), a.optString("konu", "genel"), a.optString("baglam"), ayar.geminiAnahtari)
             "doviz_kuru" -> com.siam.tvasistan.arastirma.ResmiVeri.doviz(a.optString("birim"))
             "hava_durumu" -> {
                 val tercih = s.getSharedPreferences("julide_arastirma", 0)
