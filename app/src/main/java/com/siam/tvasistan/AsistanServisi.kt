@@ -386,12 +386,21 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
         }
     }
 
+    /** Eylemlerden hemen sonra TV'nin gösterdiği bildirim/uyarı yazıları (araç sonucuna eklenir; bkz. CihazTepkisi). */
+    val cihazTepkisi = CihazTepkisi()
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val p = event.packageName?.toString() ?: return
             if (p != packageName && p != "com.android.systemui") aktifPaket = p
+            if (p != packageName && CihazTepkisi.pencereUyarisiMi(event.className?.toString()))
+                cihazTepkisi.ekle(SystemClock.elapsedRealtime(), "uyari", event.text.joinToString(" "))
         } else if (event?.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
             kaydirmaOlayi(event)
+        } else if (event?.eventType == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) {
+            // Yalnız ekrandaki kısa bildirimler (Toast); bildirim çubuğu bildirimleri değil
+            if (event.packageName?.toString() != packageName && event.className?.toString()?.contains("Toast") == true)
+                cihazTepkisi.ekle(SystemClock.elapsedRealtime(), "bildirim", event.text.joinToString(" "))
         }
     }
 
