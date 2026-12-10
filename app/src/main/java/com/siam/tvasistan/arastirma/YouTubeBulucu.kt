@@ -25,8 +25,9 @@ object YouTubeBulucu {
         val q = URLEncoder.encode(sorgu.trim().take(150), "UTF-8")
         val l = runCatching {
             // AB onay sayfasına düşmemek için onay çerezi
-            sonucAyristir(WebAlici.getir("https://www.youtube.com/results?search_query=$q&hl=tr&gl=TR", 2_500_000,
-                ekBasliklar = mapOf("Cookie" to "CONSENT=YES+cb; SOCS=CAI")).metin)
+            // Geçici ağ hatasında bir kez daha (yan etkisiz okuma); olmazsa aşağıdaki Bing yedeği
+            AgYeniden.dene { sonucAyristir(WebAlici.getir("https://www.youtube.com/results?search_query=$q&hl=tr&gl=TR", 2_500_000,
+                ekBasliklar = mapOf("Cookie" to "CONSENT=YES+cb; SOCS=CAI")).metin) }
         }.getOrDefault(emptyList())
         if (l.isNotEmpty()) return l
         return runCatching {

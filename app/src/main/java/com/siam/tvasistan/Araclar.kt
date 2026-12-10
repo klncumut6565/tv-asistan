@@ -1310,7 +1310,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
     private fun filmAc(ad: String, fragman: Boolean): JSONObject {
         val q = ad.trim().take(100)
         if (q.isEmpty()) return hata("Film adı boş.")
-        val adaylar = try { com.siam.tvasistan.arastirma.FilmKaynagi.ara(q) } catch (e: Exception) {
+        val adaylar = try { com.siam.tvasistan.arastirma.AgYeniden.dene { com.siam.tvasistan.arastirma.FilmKaynagi.ara(q) } } catch (e: Exception) {
             Log.w("TvAsistan", "Film kaynağı: ${e.message}")
             return hata("Filmin nerede yayında olduğu öğrenilemedi (${e.message?.take(60)}). abonelikte_ara ile Prime Video/TOD'da aramayı dene; kullanıcıya film açıldı DEME.")
         }
