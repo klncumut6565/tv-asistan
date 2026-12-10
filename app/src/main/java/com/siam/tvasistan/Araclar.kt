@@ -149,8 +149,22 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
 
     // ---------------------------------------------------------------- çalıştırıcı
 
+    /** Görsel gezgini kullanan çok adımlı görevler ("dur" ile iptal edilebilir). */
+    private val GEZGIN_GOREVLERI = setOf("ekranda_gorev", "youtube_oynat", "film_ac", "sayfada_oynat", "arama_sonucu")
+
+    /** Sürmekte olan ekran görevi varken kısa durdurma sözü ("dur", "vazgeç") gelirse görevi durdurur. Durdurduysa true. */
+    fun gezginiDurdur(metin: String): Boolean {
+        if (!gorselGezgin.calisiyor || !GorselGezgin.iptalSozuMu(metin)) return false
+        gorselGezgin.iptalEt()
+        return true
+    }
+
     fun calistir(ad: String, a: JSONObject): JSONObject {
-        val r = calistirIc(ad, a)
+        val gezginGorevi = ad in GEZGIN_GOREVLERI
+        if (gezginGorevi) gorselGezgin.iptaliTemizle()   // önceki "dur" yeni görevi etkilemesin
+        var r = calistirIc(ad, a)
+        // Görev sırasında kullanıcı durdurduysa sonuç ne olursa olsun başarı iddia edilmez
+        if (gezginGorevi && gorselGezgin.iptalEdildi) r = hata(GorselGezgin.IPTAL_MESAJI)
         try { r.put("simdi_acik_uygulama", aktifUygulamaAdi()) } catch (_: Exception) {}
         return r
     }
@@ -1067,6 +1081,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         var son: GorselGezgin.YtDurum? = null
         SystemClock.sleep(2500)
         repeat(6) { adim ->
+            if (gorselGezgin.iptalEdildi) return hata(GorselGezgin.IPTAL_MESAJI)
             val d = gorselGezgin.youtubeDurumu(beklenen) { am.isMusicActive }
             son = d
             Log.i("TvAsistan", "YouTube tamamlama #${adim + 1}: ${d.durum} profiller=${d.profiller} başlık='${d.gorunenBaslik}' — ${d.gerekce}")

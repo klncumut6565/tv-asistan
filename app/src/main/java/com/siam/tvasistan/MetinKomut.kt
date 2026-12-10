@@ -78,11 +78,11 @@ class MetinKomut(
     private class KotaHatasi(m: String) : IOException(m)
     private class ModelYok(m: String) : IOException(m)
 
-    @Synchronized
-    /** Son yurut() çağrısındaki model isteği sayısı (yalnız ölçüm için; bkz. GorevOlcumu). */
-    @Volatile var sonModelTuru = 0
+    /** Son yurut() çağrısındaki model isteği sayısı (yalnız ölçüm için; bkz. GorevOlcumu). Aynı iş parçacığında okunur. */
+    var sonModelTuru = 0
         private set
 
+    @Synchronized
     fun yurut(metin: String, ara: (String) -> Unit): Sonuc {
         sonModelTuru = 0
         val kayitlar = mutableListOf<SozDenetcisi.AracKaydi>()

@@ -470,7 +470,12 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
                 // Telefon sayfasındaki "TV'yi güncelle" düğmesi
                 "guncelle" -> ana.post { telefondanGuncelle() }
                 // Telefon sayfasındaki yazılı komut kutusu (sesli oturum açmadan)
-                "komut" -> telefondanKomut(yuk.optString("m"))
+                "komut" -> yuk.optString("m").let { m ->
+                    // Sürmekte olan ekran görevini telefondan "dur" ile durdurma: komut kuyruğunu beklemeden
+                    if (araclar.gezginiDurdur(m)) telefon?.olayGonder("komut_yanit", org.json.JSONObject()
+                        .put("m", "Durduruluyor: görev bir sonraki adımda bırakılacak.").put("bitti", true).put("ok", true))
+                    else telefondanKomut(m)
+                }
                 // Telefon sayfasındaki yön tuşları ve Tamam
                 "tus" -> yuk.optString("t").let { t ->
                     tusIsci.execute {
@@ -1225,6 +1230,8 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
                 turDuzeltildi = false
             }
             kullaniciMetin.append(t)
+            // Uzun ekran görevi sürerken "dur / vazgeç": görev bir sonraki adımda bırakılır (ses akışı değişmez)
+            if (araclar.gezginiDurdur(kullaniciMetin.toString())) panel.durum("Durduruluyor…")
             if (durum == Durum.DINLIYOR && !bekleyenKapat && !sakaModu) hizli.metin(kullaniciMetin.toString())
             panel.metin(kullaniciMetin.toString(), asistanMetin.toString())
             // "Sohbeti kapat" modelin aracı çağırmasına bırakılmaz: duyulduğu an kapanış başlar

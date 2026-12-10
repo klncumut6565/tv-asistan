@@ -46,3 +46,24 @@ class GezginOgeTest {
         assertEquals("", GorselGezgin.ogeListesi(emptyList()))
     }
 }
+
+/** "Dur / vazgeç" ile uzun ekran görevini durdurma. */
+class GezginIptalTest {
+    @Test fun kisaDurdurmaSozleri() {
+        listOf("dur", "Dur!", "vazgeç", "iptal et", "yeter", "Jülide dur", "tamam yeter", "boş ver").forEach {
+            assertEquals(it, true, GorselGezgin.iptalSozuMu(it))
+        }
+    }
+
+    @Test fun uzunYaDaBaskaCumlelerDurdurmaz() {
+        listOf("durum ne", "YouTube'da dur durak şarkısını aç", "videoyu durdur ve kapat lütfen hemen", "Kabe'de Hacılar", "").forEach {
+            assertEquals(it, false, GorselGezgin.iptalSozuMu(it))
+        }
+    }
+
+    @Test fun iptalPenceresi() {
+        assertEquals(false, GorselGezgin.iptalPenceresinde(0L, 5_000L))
+        assertEquals(true, GorselGezgin.iptalPenceresinde(1_000L, 30_000L))
+        assertEquals(false, GorselGezgin.iptalPenceresinde(1_000L, 70_000L))
+    }
+}
