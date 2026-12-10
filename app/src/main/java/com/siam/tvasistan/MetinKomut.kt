@@ -186,6 +186,7 @@ class MetinKomut(
                         else -> calistir(ad, args)
                     }
                 } catch (e: Exception) { JSONObject().put("hata", e.message ?: "hata") }
+                if (!r.optBoolean("engellendi")) koruma.kaydet(ad, args, r)
                 val hata = r.optString("hata").takeIf { it.isNotEmpty() }
                 kayitlar += SozDenetcisi.AracKaydi(ad, hata == null, hata)
                 ozetler += "$ad: " + (hata?.let { "HATA ${it.take(100)}" } ?: r.optString("sonuc").ifBlank { r.optString("mesaj") }.ifBlank { "ok" }.take(140))

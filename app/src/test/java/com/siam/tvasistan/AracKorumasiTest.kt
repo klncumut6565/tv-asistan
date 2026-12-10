@@ -49,3 +49,35 @@ class AracKorumasiTest {
         assertEquals("{a=1,b=x}", AracKorumasi.normal(j("b" to "X", "a" to 1)))
     }
 }
+
+/** Sonuca duyarlı tekrar koruması: bilgi aracında sonuç değiştiyse tekrar serbest; yan etkili araçta değil. */
+class AracKorumasiSonucTest {
+    private val sorgu = JSONObject().put("sorgu", "bugün hangi maçlar var")
+
+    @Test fun sonucDegistikceBilgiAraciSerbest() {
+        val k = AracKorumasi()
+        repeat(4) { i ->
+            assertNull("çağrı ${i + 1}", k.denetle("internette_arastir", sorgu))
+            k.kaydet("internette_arastir", sorgu, JSONObject().put("kanit_duzeyi", if (i % 2 == 0) "yetersiz" else "orta"))
+        }
+    }
+
+    @Test fun ayniSonucTekrarEngellenir() {
+        val k = AracKorumasi()
+        repeat(2) {
+            assertNull(k.denetle("internette_arastir", sorgu))
+            k.kaydet("internette_arastir", sorgu, JSONObject().put("hata", "zaman aşımı").put("arastirma_zamani", "saat $it"))
+        }
+        assertNotNull(k.denetle("internette_arastir", sorgu))   // zaman damgası farkı "değişti" sayılmaz
+    }
+
+    @Test fun yanEtkiliAractaSonucFarkiSayilmaz() {
+        val k = AracKorumasi()
+        val a = JSONObject().put("yon", "sonraki")
+        repeat(2) {
+            assertNull(k.denetle("kanal_degistir", a))
+            k.kaydet("kanal_degistir", a, JSONObject().put("sonuc", "Kanal ${it + 1}"))
+        }
+        assertNotNull(k.denetle("kanal_degistir", a))
+    }
+}

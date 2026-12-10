@@ -1268,6 +1268,7 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
         }
         panel.durum("İşlem: ${ad.replace('_', ' ')}")
         val sonuc = araclar.calistir(ad, args)
+        aracKorumasi.kaydet(ad, args, sonuc)
         sonEtkinlik = SystemClock.elapsedRealtime()
         return sonuc
     }
