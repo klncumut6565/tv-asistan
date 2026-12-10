@@ -79,7 +79,12 @@ class MetinKomut(
     private class ModelYok(m: String) : IOException(m)
 
     @Synchronized
+    /** Son yurut() çağrısındaki model isteği sayısı (yalnız ölçüm için; bkz. GorevOlcumu). */
+    @Volatile var sonModelTuru = 0
+        private set
+
     fun yurut(metin: String, ara: (String) -> Unit): Sonuc {
+        sonModelTuru = 0
         val kayitlar = mutableListOf<SozDenetcisi.AracKaydi>()
         koruma.sifirla()
         // 1) Yerel hızlı yol: modeli beklemeden
@@ -155,6 +160,7 @@ class MetinKomut(
             .apply { uretimAyari(model)?.let { put("generationConfig", it) } }
         repeat(EN_COK_TUR) {
             val govde = JSONObject(govdeSabit.toString()).put("contents", icerik)
+            sonModelTuru++
             val j = istek(model, k, govde)
             val aday = j.optJSONArray("candidates")?.optJSONObject(0)
             val modelIcerik = aday?.optJSONObject("content") ?: throw IOException("boş cevap (${aday?.optString("finishReason") ?: "aday yok"})")

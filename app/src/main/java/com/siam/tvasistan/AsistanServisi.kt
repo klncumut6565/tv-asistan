@@ -68,7 +68,7 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
     /** Basit komutlar (kanal, ses, HDMI, medya) için LLM'siz hızlı yol. */
     private val hizli by lazy {
         HizliYol(
-            calistir = { ad, args -> araclar.calistir(ad, args).also { aracKaydet(ad, it) } },
+            calistir = { ad, args -> olcHizli = true; araclar.calistir(ad, args).also { aracKaydet(ad, it) } },
             bildir = { m -> ana.post { panel.durum(m) } },
         )
     }
@@ -81,6 +81,23 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
     private var turDuzeltildi = false
     private val sozDenetimi = Runnable { sozuDenetle() }
 
+    // ---- GÖREV ÖLÇÜMÜ (yalnız log; bkz. GorevOlcumu). Hepsi ana iş parçacığında güncellenir.
+    private var olcBas = 0L
+    private var olcIlkCevap = 0L
+    private var olcSon = 0L
+    private var olcModelTuru = 0
+    @Volatile private var olcHizli = false
+    private var olcIhlal: SozDenetcisi.Ihlal? = null
+
+    /** Önceki kullanıcı turunun ölçüm satırını yazar (yeni tur başlarken ya da oturum biterken). */
+    private fun olcumuYaz() {
+        if (olcBas == 0L) return
+        val ar = synchronized(turAraclari) { turAraclari.toList() }
+        Log.i(ETIKET, GorevOlcumu.satir("ses", (olcSon - olcBas).coerceAtLeast(0), olcIlkCevap.takeIf { it > 0 }?.minus(olcBas),
+            olcModelTuru, ar, olcHizli, olcIhlal))
+        olcBas = 0L
+    }
+
     private fun aracKaydet(ad: String, sonuc: JSONObject) {
         turAraclari += SozDenetcisi.AracKaydi(ad, !sonuc.has("hata"), sonuc.optString("hata").takeIf { it.isNotEmpty() })
     }
@@ -92,6 +109,7 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
         val metin = asistanMetin.toString()
         val araclarListesi = synchronized(turAraclari) { turAraclari.toList() }
         val ihlal = SozDenetcisi.degerlendir(metin, araclarListesi) ?: return
+        olcIhlal = ihlal
         val l = live ?: return
         turDuzeltildi = true
         Log.w(ETIKET, "TANI söz denetimi: iddia='${ihlal.iddia}' neden='${ihlal.neden}' araçlar=${araclarListesi.map { "${it.ad}:${if (it.basarili) "ok" else "hata"}" }}")
@@ -344,6 +362,8 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
             finally { ana.removeCallbacks(nabiz) }
             // "Açtım" yalnız gerçekten açıldıysa: söz denetçisi tutarsızlık bulursa uyarı ekle ve başarı sayma
             val ihlal = try { SozDenetcisi.degerlendir(s.mesaj, s.araclar) } catch (_: Exception) { null }
+            Log.i(ETIKET, GorevOlcumu.satir("yazi", SystemClock.elapsedRealtime() - baslangic, null, metinKomut.sonModelTuru,
+                s.araclar, s.mesaj.startsWith("✓ "), ihlal))
             Log.i(ETIKET, "Yazılı komut sonucu: basari=${s.basari} ihlal=${ihlal != null} araclar=${s.araclar.map { it.ad + ":" + it.basarili }}")
             if (ihlal == null) yanit(s.mesaj, true, s.basari)
             else yanit("${s.mesaj}\n⚠ Doğrulanmadı: ${ihlal.neden}", true, false)
@@ -1000,6 +1020,7 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
 
     fun bitir() {
         taniBekleyen?.let { taniYaz(it) }
+        olcumuYaz()
         sakaModu = false
         hizli.kapat()
         val oncekiDurum = durum
@@ -1172,6 +1193,7 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
         // Telefondan istenen sesli söyleme: gönderimden SONRA biten ilk model turu = söylendi
         if (SystemClock.elapsedRealtime() - soyleGonderim > 400) soyleBekleyen?.countDown()
         ana.post {
+            olcModelTuru++; olcSon = SystemClock.elapsedRealtime()
             yeniTur = true
             aracKorumasi.sifirla()
             medyaSessizUyarisi = false
@@ -1192,6 +1214,8 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
         sonEtkinlik = SystemClock.elapsedRealtime()
         ana.post {
             if (yeniTur) {
+                olcumuYaz()
+                olcBas = SystemClock.elapsedRealtime(); olcSon = olcBas; olcIlkCevap = 0L; olcModelTuru = 0; olcHizli = false; olcIhlal = null
                 kullaniciMetin.clear()
                 asistanMetin.clear()
                 yeniTur = false
@@ -1213,6 +1237,7 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
         sonEtkinlik = SystemClock.elapsedRealtime()
         ana.post {
             yeniTur = false
+            if (olcBas > 0L && olcIlkCevap == 0L) olcIlkCevap = SystemClock.elapsedRealtime()
             asistanMetin.append(t)
             panel.metin(kullaniciMetin.toString(), asistanMetin.toString())
         }
