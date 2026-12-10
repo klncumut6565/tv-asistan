@@ -62,3 +62,7 @@ Yeni hata düzeltmesinde mümkünse önce hatayı yakalayan birim testi yaz (ör
 - Push sonrası yalnız commit hash ve kısa özet. İndirme/ZIP linki paylaşılmaz.
 - Büyük iş bitince veya bağlam dolmadan `docs/OTURUM_OZETI_YYYY-AA-GG.md` yazılır: tamamlananlar (commit), kararlar, açık işler, TV'de doğrulanacaklar, dokunulmaması gerekenler.
 - Aynı hata iki kez tekrarlandıysa kalıcı kuralı bu dosyaya ekle.
+
+## Kalıcı kurallar (tekrarlanan hatalardan)
+- Bir fonksiyonun üstüne yeni alan/özellik eklerken mevcut işaretleri (`@Synchronized`, `@Volatile`, `@JvmStatic`…) fonksiyondan AYIRMA: yeni kodu işaretin ÜSTÜNE koy. (2026-12-11: `MetinKomut.yurut`, `GorselGezgin.yurut` iki kez; derleme "annotation is not applicable" hatası verdi ve fonksiyon kilidini kaybetti.)
+- Parametre ile aynı adda yerel değişken tanımlama (gölgeleme). (2026-12-08: `Arastirmaci.arastir` içinde önbellek anahtarı API anahtarını gölgeledi, Google'a yanlış anahtar gitti.)
