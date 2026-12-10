@@ -13,6 +13,9 @@ package com.siam.tvasistan
  *    eylem aracı yoksa ihlal. (Yalnız dünya bilgisi aracı çalıştıysa — hava, döviz, araştırma —
  *    "Mağaza 1990'da açıldı" gibi bilgi cümlesi olabilir: denetlenmez.)
  *  - NİYET iddiası ("açıyorum", "geçiyorum", "oynatıyorum"): o turda HİÇ eylem aracı denenmediyse ihlal.
+ *  - DENEMEDEN RET ("erişemiyorum", "teknik bir sorun var", "sistemsel nedenlerle ulaşamadım"): o turda HİÇBİR araç
+ *    çağrılmadıysa ihlal — model aracı denemeden bahane üretmiş (8 Aralık "maç listesine ulaşamıyorum" vakası).
+ *    Kaynak fikir: your-friend FollowThrough.isUncheckedRefusal (Apache-2.0), Kotlin'de yeniden yazıldı.
  *  - Olumsuzlar ("açamadım", "açılmadı") hiçbir kalıba uymaz.
  */
 object SozDenetcisi {
@@ -47,7 +50,18 @@ object SozDenetcisi {
             "oynatiliyor|aciliyor)\\b"
     )
 
-    data class Ihlal(val iddia: String, val neden: String)
+    /** [ret] = denemeden ret (düzeltme mesajı "önce dene" der, "yapamadım de" demez). */
+    data class Ihlal(val iddia: String, val neden: String, val ret: Boolean = false)
+
+    // Erişim/teknik sorun bahanesi (sade metin). Dürüst olumsuzlar ("açamadım", "bulamadım") BİLEREK yok.
+    private val RET = Regex(
+        "\\b(erisemiyorum|erisemedim|erisemiyoruz|erisilemiyor|erisim(im)? yok|ulasamiyorum|ulasamadim|ulasilamiyor|" +
+            "baglanamiyorum|baglanamadim|teknik (bir )?(sorun|ariza|problem|aksaklik)|sistemsel|sistemde (bir )?(sorun|hata)|" +
+            "guncel bilgi(ye)? (erisimim|sahip degilim)|internete erisim|internet erisimim)\\b"
+    )
+
+    /** Metindeki ilk DENEMEDEN RET kalıbı ya da null. */
+    fun retIddiasi(metin: String): String? = RET.find(sade(metin))?.value
 
     /** Metindeki ilk KESİN iddia ya da null. */
     fun kesinIddia(metin: String): String? = KESIN.find(sade(metin))?.value
@@ -75,11 +89,20 @@ object SozDenetcisi {
         niyetIddiasi(asistanMetni)?.let { iddia ->
             if (eylemler.isEmpty() && !bilgiCalisti) return Ihlal(iddia, "işi yapacağını söyledin ama hiçbir araç çağırmadın")
         }
+        retIddiasi(asistanMetni)?.let { iddia ->
+            if (araclar.isEmpty()) return Ihlal(iddia, "bu turda HİÇBİR aracı denemeden erişemediğini söyledin", ret = true)
+        }
         return null
     }
 
     /** Modele gönderilecek düzeltme mesajı (kullanıcıya değil, Jülide'ye). */
-    fun duzeltmeMesaji(i: Ihlal): String =
+    fun duzeltmeMesaji(i: Ihlal): String = if (i.ret)
+        "[SİSTEM DENETİMİ — bu mesaj kullanıcıdan DEĞİL, Jülide'nin denetim sisteminden] " +
+            "Az önce \"${i.iddia}\" anlamına gelen bir şey söyledin, ama ${i.neden}. Bir sorun olduğunu bilemezsin. " +
+            "Kullanıcıya kısaca \"Bir saniye, kontrol ediyorum\" de ve HEMEN uygun aracı çağır: bilgi/güncel soru ise internette_arastir, " +
+            "TV işlemi ise ilgili araç. Araç gerçekten hata dönerse o zaman nedenini kısaca söyle. " +
+            "Bu iş için hiçbir araç yoksa yalnız bunu kısaca söyle. Bu mesajdan kullanıcıya söz etme."
+    else
         "[SİSTEM DENETİMİ — bu mesaj kullanıcıdan DEĞİL, Jülide'nin denetim sisteminden] " +
             "Az önce kullanıcıya \"${i.iddia}\" anlamına gelen bir şey söyledin, ama ${i.neden}. Görev TAMAMLANMADI. " +
             "Hemen kullanıcıya kısa ve dürüst düzelt (ör. \"Özür dilerim, aslında yapamadım.\"). " +

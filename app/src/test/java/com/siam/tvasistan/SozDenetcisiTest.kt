@@ -64,3 +64,33 @@ class SozDenetcisiTest {
         assertNull(SozDenetcisi.degerlendir("  ", emptyList()))
     }
 }
+
+/** Denemeden ret: araç çağırmadan "erişemiyorum / teknik sorun" demek (8 Aralık maç sorusu vakası). */
+class SozDenetcisiRetTest {
+    @Test fun aracsizErisemiyorumIhlaldir() {
+        val i = SozDenetcisi.degerlendir("Maalesef şu an maç listesine ulaşamıyorum, sistemde teknik bir sorun var.", emptyList())
+        assertNotNull(i)
+        assertTrue(i!!.ret)
+        assertTrue(SozDenetcisi.duzeltmeMesaji(i).contains("internette_arastir"))
+    }
+
+    @Test fun sistemselNedenlerleIhlaldir() =
+        assertNotNull(SozDenetcisi.degerlendir("Sistemsel nedenlerle erişemedim.", emptyList()))
+
+    @Test fun aracDenendiyseRetDogrudur() {
+        // araç gerçekten hata döndüyse "erişemedim" dürüst bir cevaptır
+        assertNull(SozDenetcisi.degerlendir("Maalesef bilgiye ulaşamadım.", listOf(SozDenetcisi.AracKaydi("internette_arastir", false, "zaman aşımı"))))
+        assertNull(SozDenetcisi.degerlendir("Şu an ulaşamıyorum.", listOf(SozDenetcisi.AracKaydi("internette_arastir", true))))
+    }
+
+    @Test fun durustOlumsuzlarRetSayilmaz() {
+        assertNull(SozDenetcisi.degerlendir("Sayfa açılmadı, başka yol deneyeyim mi?", emptyList()))
+        assertNull(SozDenetcisi.degerlendir("Bunu bulamadım, biraz daha açar mısın?", emptyList()))
+        assertNull(SozDenetcisi.degerlendir("Bu kanal şu an yayında değil.", emptyList()))
+    }
+
+    @Test fun normalIddiaMesajiDegismedi() {
+        val i = SozDenetcisi.degerlendir("Tarayıcıyı açtım.", emptyList())!!
+        assertTrue(!i.ret && SozDenetcisi.duzeltmeMesaji(i).contains("aslında yapamadım"))
+    }
+}
