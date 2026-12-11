@@ -1368,7 +1368,21 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             bildir = { m -> Log.i("TvAsistan", "Görsel gezinme: $m") },
             ogeler = { gezginOgeleri() },
             profilTercihi = { ayar.youtubeProfili },
+            uygulamaNotu = { uygulamaNotlari.istemMetni(s.aktifPaket) },
         )
+    }
+
+    /** Uygulama başına öğrenilen yollar (yalnız eylem türleri + kullanıcının hedefi; ekran yazısı saklanmaz). */
+    private val uygulamaNotlari by lazy {
+        val t = s.getSharedPreferences("julide_uygulama_notlari", 0)
+        UygulamaNotlari({ t.getString("v", "").orEmpty() }, { v -> t.edit().putString("v", v).apply() })
+    }
+
+    /** Hakemin doğruladığı başarıdan sonra yolu not eder (genel görevlerde; özel Prime/YouTube yolları not tutmaz). */
+    private fun yoluNotEt(paket: String?, hedef: String, r: GorselGezgin.Sonuc) {
+        if (!r.basarili || paket == null || r.eylemler.isEmpty()) return
+        try { uygulamaNotlari.kaydet(paket, hedef, r.eylemler, System.currentTimeMillis()) }
+        catch (e: Exception) { Log.w("TvAsistan", "Uygulama notu yazılamadı: ${e.message}") }
     }
 
     // ---- FİLM AÇ: nerede yasal yayında (JustWatch) → karar → aç → oynat (görsel gezinme) → yapay zekayla doğrula
@@ -1466,7 +1480,9 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         val h = hedef.trim().take(200)
         if (h.isEmpty()) return hata("Hedef verilmedi.")
         if (ayar.kutuEtkin && canliTvOnde()) return hata("TV+ kutusu ekranda: kutu görüntüsü korumalı, göremem. kutu_kisayol kullan.")
-        val r = gorselGezgin.yurut(h)
+        val paket = s.aktifPaket
+        val r = gorselGezgin.yurut(h, notlu = true)
+        yoluNotEt(paket, h, r)
         val ozet = r.adimlar.takeLast(6).joinToString(" ; ")
         return if (r.basarili) tamam("Hedef gerçekleşti (ekranda doğrulandı): ${r.mesaj}. Adımlar: $ozet")
         else hata("Hedef TAMAMLANAMADI: ${r.mesaj}. Yapılan adımlar: ${ozet.ifBlank { "yok" }}. Kullanıcıya açtım DEME; durumu söyle.")
@@ -1491,8 +1507,10 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         val yaziSayisi = try { ogeler().size } catch (_: Exception) { 0 }
         val resimli = GorselGezgin.resimliMi(yaziSayisi)
         Log.i("TvAsistan", "TANI genel görev: uygulama=$uygAdi paket=${s.aktifPaket} yazı=$yaziSayisi resimli=$resimli hedef=${h.take(80)}")
-        val r = gorselGezgin.yurut("$uygAdi uygulamasındasın. HEDEF: $h", 20, numarali = !resimli)
+        val paket = s.aktifPaket
+        val r = gorselGezgin.yurut("$uygAdi uygulamasındasın. HEDEF: $h", 20, numarali = !resimli, notlu = true)
         if (gorselGezgin.iptalEdildi) return hata(GorselGezgin.IPTAL_MESAJI)
+        yoluNotEt(paket, h, r)
         Log.i("TvAsistan", "TANI genel görev: sonuç=${r.basarili} adım=${r.adimlar.size} — ${r.mesaj.take(120)}")
         // Korumalı video (Prime, TOD…) oynarken ekran siyah gelir: görev bitti, geri/yeniden açma kilitlenir (primeSecVeOynat ile aynı)
         val siyah = ekranGoruntusu.bitmap(320)?.let { b -> EkranGoruntusu.siyahMi(b).also { b.recycle() } } == true

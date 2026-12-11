@@ -50,3 +50,14 @@ Kapsam: 8–11 Aralık. Bilgi soruları, TV kapatma, ajan mimarisi araştırmas�
 - DEĞİŞMEDİ: ses hattı, Panel.kt, hızlı yol, film_ac, Prime/YouTube özel yolları.
 - TV'de doğrulanacak: Prime'da film, TOD'da film, hiç denenmemiş bir uygulamada görev; `adb logcat | grep "TANI genel görev\|TANI gezgin"`.
 - 2. aşama (uygulama notları) kullanıcı istediğinde.
+
+## Genel ajan — 2. aşama (uygulama notları)
+
+- Yeni `UygulamaNotlari.kt`: genel görevde (gorev_yap / ekranda_gorev) hakemin DOĞRULADIĞI başarılı yolun kısa eylem dizisi
+  uygulama (paket) başına TV'de saklanır (SharedPreferences `julide_uygulama_notlari`). Uygulama başına en çok 3 yol, en çok
+  30 uygulama, en eski düşer. Amazon için elle yazılmış sabit ipucu (klavye solda, kartlar sağda).
+- `GorselGezgin.yurut(..., notlu = true)`: notlar görev başında bir kez okunur, istemde "yalnız İPUCU, ekran farklıysa EKRANA uy"
+  diye verilir. `Sonuc.eylemler` yalnız hakem onaylı başarıda dolar; `kisaEylem` ekran yazısı taşımaz.
+- Güvenlik: ekrandaki yazılar (gözlem, öğe adları) saklanmaz; yalnız eylem türleri ve kullanıcının hedef cümlesi (80 karakter).
+- Prime ve YouTube özel yolları notlu çalışmaz, değişmedi. Test: `UygulamaNotlariTest`.
+- TV'de doğrulanmadı.
