@@ -343,6 +343,7 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
             telefon?.olayGonder("komut_yanit", org.json.JSONObject().put("m", y).put("bitti", bitti).apply { ok?.let { put("ok", it) } })
         }
         yanit("Komut alındı, çalışıyor…", false)
+        araclar.oynatmaKilidi.sifirla()
         komutIsci.execute {
             Log.i(ETIKET, "Yazılı komut: $m")
             panel.durum("Telefon: ${m.take(40)}")
@@ -1229,6 +1230,7 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
         ana.post {
             if (yeniTur) {
                 olcumuYaz()
+                araclar.oynatmaKilidi.sifirla()   // kullanıcı yeni bir şey söyledi: "geri çık" gibi istekler serbest
                 olcBas = SystemClock.elapsedRealtime(); olcSon = olcBas; olcIlkCevap = 0L; olcModelTuru = 0; olcHizli = false; olcIhlal = null
                 kullaniciMetin.clear()
                 asistanMetin.clear()

@@ -174,6 +174,11 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
     }
 
     fun calistir(ad: String, a: JSONObject): JSONObject {
+        // Korumalı video oynarken geri çıkma / yeniden arama döngüsü (Prime'da Blade Runner, 11.12.2026)
+        oynatmaKilidi.engel(ad, a, SystemClock.elapsedRealtime(), s.aktifPaket)?.let {
+            Log.w("TvAsistan", "TANI oynatma: '$ad' engellendi (video zaten oynuyor)")
+            return hata(it).put("engellendi", true)
+        }
         val gezginGorevi = ad in GEZGIN_GOREVLERI
         if (gezginGorevi) gorselGezgin.iptaliTemizle()   // önceki "dur" yeni görevi etkilemesin
         val bas = SystemClock.elapsedRealtime()
@@ -500,7 +505,8 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
      */
     private fun primeAra(paket: String, gorunenAd: String, ad: String, ek: String): JSONObject {
         val bak = " SONUÇ DOĞRULANMADI: kullanıcıya henüz 'aradım/açtım' DEME. Hemen ekrana_bak ile ekranda '$ad' sonuçları var mı bak; " +
-            "varsa doğru başlığa tus ile gidip tamam'a bas, sonra Oynat/İzle'yi seç. Yoksa kullanıcıya 'Prime'da arayamadım' de.$ek"
+            "varsa doğru başlığa tus ile gidip tamam'a bas, sonra Oynat/İzle'yi seç. Oynat'tan sonra ekrana_bak 'VİDEO OYNUYOR' derse GÖREV BİTTİ: " +
+            "geri çıkma, tekrar arama. Yoksa kullanıcıya 'Prime'da arayamadım' de.$ek"
         val q = enc(ad)
         // 1) Derin bağlantılar
         val baglantilar = listOf(
@@ -1466,7 +1472,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
     fun yaziliEkranJpeg(): Pair<ByteArray?, String> {
         if (ayar.kutuEtkin && canliTvOnde()) return null to "TV+ kutusu ekranda: HDMI görüntüsü korumalı, göremezsin. kutu_kisayol kullan."
         val b = ekranGoruntusu.bitmap(1024) ?: return null to "Ekran görüntüsü alınamadı (erişilebilirlik izni ya da korumalı ekran)."
-        if (EkranGoruntusu.siyahMi(b)) { b.recycle(); return null to "Ekran SİYAH: büyük olasılıkla kopya korumalı bir video oynuyor ya da ekran kapalı." }
+        if (EkranGoruntusu.siyahMi(b)) { b.recycle(); return null to (korumaliOynatmaMesaji() ?: "Ekran SİYAH: büyük olasılıkla kopya korumalı bir video oynuyor ya da ekran kapalı.") }
         val cikis = java.io.ByteArrayOutputStream()
         b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 60, cikis)
         val boyut = "${b.width}×${b.height}"
@@ -1484,9 +1490,22 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
                     " Sonra yön tuşlarıyla (tus) odağı hedefe taşı ve tamam'a bas. Görüntüde OLMAYAN bir şeyi uydurma.")
             }
             EkranGoruntusu.Sonuc.Ayni -> tamam("Ekran, son bakıştan beri DEĞİŞMEDİ (görüntü tekrar gönderilmedi, kota korunur). Önceki görüntüye göre devam et.")
-            EkranGoruntusu.Sonuc.Siyah -> tamam("Ekran SİYAH görünüyor: büyük olasılıkla kopya korumalı bir video oynuyor ya da ekran kapalı. Görüntü gönderilmedi.")
+            EkranGoruntusu.Sonuc.Siyah -> tamam(korumaliOynatmaMesaji()
+                ?: "Ekran SİYAH görünüyor: büyük olasılıkla kopya korumalı bir video oynuyor ya da ekran kapalı. Görüntü gönderilmedi.")
             is EkranGoruntusu.Sonuc.Hata -> hata(r.mesaj)
         }
+    }
+
+    /** Oynayan korumalı video görülünce kurulur; geri çıkma / yeniden açma döngüsünü engeller (bkz. OynatmaKilidi). */
+    val oynatmaKilidi = OynatmaKilidi()
+
+    /** Ekran siyah ve önde korumalı akış uygulaması (Prime, Netflix, TOD…) varsa: video oynuyor, görev bitti mesajı; değilse null. */
+    private fun korumaliOynatmaMesaji(): String? {
+        val p = s.aktifPaket
+        if (!OynatmaKilidi.korumaliAkis(p)) return null
+        oynatmaKilidi.kur(SystemClock.elapsedRealtime(), p)
+        Log.i("TvAsistan", "TANI oynatma: korumalı video oynuyor (siyah ekran, önde $p) → görev bitti, geri/yeniden açma kilitli")
+        return OynatmaKilidi.TAMAM_MESAJI
     }
 
     private fun ekraniOku(): JSONObject {
@@ -1754,7 +1773,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
     private fun odakBul(once: android.graphics.Bitmap): String {
         val sonra = ekranGoruntusu.bitmap() ?: run { once.recycle(); return "(Odak ölçülemedi: ekran görüntüsü alınamadı.)" }
         try {
-            if (EkranGoruntusu.siyahMi(sonra)) return "Ekran siyah (korumalı video ya da ekran kapalı): odak görülemiyor."
+            if (EkranGoruntusu.siyahMi(sonra)) return korumaliOynatmaMesaji() ?: "Ekran siyah (korumalı video ya da ekran kapalı): odak görülemiyor."
             if (once.width != sonra.width || once.height != sonra.height) return "Odak ölçülemedi (ekran boyutu değişti)."
             val g = 160; val y = 90
             val r = OdakBulucu.bul(EkranGoruntusu.parlaklikIzgarasi(once, g, y), EkranGoruntusu.parlaklikIzgarasi(sonra, g, y), g, y)
