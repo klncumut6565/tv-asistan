@@ -41,3 +41,12 @@ Kapsam: 8–11 Aralık. Bilgi soruları, TV kapatma, ajan mimarisi araştırmas�
 - Ses hattı: `Mikrofon`, `MikrofonServisi`, `MikrofonBaslatici`, `Oynatici`, `SesKapisi`, `DinlemeKapisi`, `GeminiLive` ses akışı, `Panel.kt`.
 - `@Synchronized` gibi bir işaretin altına yeni alan eklenirken işaret fonksiyondan ayrılmamalı. Bu oturumda iki kez oldu (`MetinKomut`, `GorselGezgin`); CI yakaladı.
 - Gradle konteynerde indirilemiyor: derleme/test kontrolü `tarayici-sonuc-acma` dalına `kontrol-dal.yml` ile push edilerek yapılıyor.
+
+## Genel ajan — 1. aşama (11.12.2026 öğleden önce, push onayı bekliyor)
+- Yeni araç `gorev_yap(uygulama, hedef)`: uygulamayı açar, görsel gezgin ekrana bakarak bitirir (20 adım). Özel yol yoksa ya da başarısızsa model BİR kez bunu çağırır (talimat: GENEL GÖREV).
+- Gezgin talimatına genel kurallar: ekran klavyesinde tamam yok, yazılı öneri satırı kart değil, profil ekranı (tercih / tek profil / yoksa sor), dizi bölüm düğmeleri.
+- Güvenlik: model `hedef_yazi` verir; tamam ya da tıklama Kirala/Satın al/Abone ol/Ödeme/Kaldır/Sil vb. ise basılmaz (`TANI gezgin güvenlik`).
+- Resimli uygulama: erişilebilirlikte 12'den az yazı varsa numaralı liste verilmez (`TANI genel görev` satırı yazı sayısını gösterir).
+- DEĞİŞMEDİ: ses hattı, Panel.kt, hızlı yol, film_ac, Prime/YouTube özel yolları.
+- TV'de doğrulanacak: Prime'da film, TOD'da film, hiç denenmemiş bir uygulamada görev; `adb logcat | grep "TANI genel görev\|TANI gezgin"`.
+- 2. aşama (uygulama notları) kullanıcı istediğinde.

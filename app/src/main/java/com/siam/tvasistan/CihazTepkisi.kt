@@ -31,7 +31,7 @@ class CihazTepkisi(private val kapasite: Int = 12) {
         /** Sonuca tepki eklenecek eylem araçları. */
         val EYLEM_ARACLARI = setOf(
             "tikla", "numaraya_tikla", "uygulama_ac", "url_ac", "video_oynat", "medya", "kanal_ac",
-            "youtube_oynat", "film_ac", "sayfada_oynat", "ekranda_gorev", "abonelikte_ara", "akilli_ara", "icerik_ara",
+            "youtube_oynat", "film_ac", "sayfada_oynat", "ekranda_gorev", "gorev_yap", "abonelikte_ara", "akilli_ara", "icerik_ara",
         )
 
         /** Kısa araçlar: tepki gelsin diye sonuç dönmeden en az bu kadar beklenir (uzun araçlar zaten saniyeler sürer). */

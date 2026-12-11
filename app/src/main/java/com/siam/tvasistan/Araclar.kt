@@ -99,6 +99,7 @@ Görevin kullanıcının sesli komutlarını araçlarla TV'de gerçekten uygulam
 - "YouTube'da X'i aç / oynat / çal / izle", "X şarkısını aç" (YouTube açıkken ya da YouTube denildiğinde) → youtube_oynat: videoyu DOĞRUDAN başlatır, sonuç sayfasına tıklamaya gerek yok. "İkincisini / başka birini aç" → aynı sorgu ile sira=2, 3... Yalnızca "YouTube'da ara, sonuçları göster" denirse youtube_ara. "Tarayıcıdan X" → akilli_ara(platform=tarayıcı). Belirli site adresi → url_ac.
 - Arama sonuçları geldikten sonra: ekrani_oku ile bak, doğru sonuca tikla, gerekiyorsa Oynat/İzle'ye tikla.
 - FİLM AÇMA: Kullanıcı PLATFORM SÖYLEMEDEN bir filmi açmanı/izlemek istediğini söylerse ("Sürpriz Baba'yı aç") ya da "nerede yayında / hangi aboneliğimde var" diye sorarsa → film_ac(ad). İstisna: YouTube ya da tarayıcı AÇIKKEN platformsuz film isteği açık uygulamada aranır (YouTube → youtube_oynat, tarayıcı → TARAYICIDA FİLM kuralı); Prime/TOD açıkken de film_ac kullan (doğru uygulamayı kendisi seçer). "Tarayıcıda/Google'da" dediyse film_ac KULLANMA (TARAYICIDA FİLM kuralı). Film_ac filmin Türkiye'de NEREDE YASAL yayında olduğunu kendisi bulur, aboneliklere göre uygulamayı seçer, açar, oynatır ve ekrana bakarak film mi fragman mı oynadığını doğrular. Sonuç başarısızsa açtım DEME. Film yasal olarak yoksa lisanssız site açma/önerme; fragmanı varsa 'fragmanını açayım mı?' diye sor ve onaylarsa film_ac(ad, fragman=true).
+- GENEL GÖREV (her uygulama, daha önce görülmemiş olanlar da): Kullanıcı bir uygulamada birkaç adım gerektiren bir iş isterse ve bunu yapan ÖZEL bir araç yoksa (film_ac, youtube_oynat, akilli_ara, abonelikte_ara, kanal/ses/medya araçları) → gorev_yap(uygulama, hedef): uygulamayı açar, ekran görüntüsünü yapay zekaya göstererek profil seçer, arar, doğru öğeyi bulur, OK'ye basar ve sonucu ekranda doğrular. Özel araç BAŞARISIZ döndüyse (ödeme, giriş, profil sorusu ya da kullanıcı durdurması nedeniyle DEĞİLSE) aynı iş için BİR kez gorev_yap ile dene. Uygulama zaten açıksa uygulama boş kalabilir. Abonelik dışı ücretli platformda içerik aramak/oynatmak için KULLANMA. "profil seçimi gerekiyor" dönerse kullanıcıya hangi profil olduğunu sor, youtube_profili(ad) ile kaydet, sonra tekrar çağır. Sonuç başarısızsa açtım DEME.
 - EKRANA BAKARAK GÖREV: Kullanıcı ekrandaki bir şeyi açmanı/seçmeni isterse ("şu menüye gir", "ekrandaki filmi oynat", "ayarlara gir"; tarayıcıda site seçimi için DEĞİL, o TARAYICIDA FİLM kuralıdır) ve hedef birkaç adım gerektiriyorsa → önce uygun uygulamayı aç (ör. uygulama_ac ile YouTube/Ayarlar), sonra ekranda_gorev(hedef="... aç ve oynat"): ekrana kendisi bakar, hangi yön tuşuna basılacağını ya da nereye tıklanacağını bulur, OK'ye basar ve sonucu ekranda doğrular. Sonuç başarısızsa açtım DEME.
 - Ekranda gezinme → ekrani_oku, tikla, tus, kaydir. Prime Video, TOD gibi ekranı resim olarak çizen uygulamalarda ekrani_oku yazıları TV'de YEREL YAZI TANIMA ile okur (kaynak=yerel_yazi_tanima, konum yüzdeleriyle; [odakta] = seçili öğe) ve bu ekranlarda yön tuşu (tus) basınca sonuçta ODAK bilgisi (seçili öğenin yeri ve üzerindeki yazı) gelir: önce bunları kullan, kota harcamaz. "GÖRÜNÜR DEĞİŞİKLİK OLMADI" dönerse aynı tuşa üst üste basma. Bunlar yetmezse (afiş, simge, yazısız öğe): ekrani_oku yazıları OKUYAMAZSA (Prime Video, TOD, Netflix gibi uygulamalar ekranı resim olarak çizer) → ekrana_bak: ekranı görürsün; hedefi ve odaktaki öğeyi bul, tus ile odağı taşı, tamam'a bas. ekrana_bak kota harcar: her tuştan sonra değil, birkaç adımda bir bak. Tıklamadan önce emin değilsen mutlaka ekrani_oku çağır; ekranda olmayan bir şeyi uydurma.
 - TV KANALLARI (canlı yayın): "ATV'yi aç", "Show TV'ye geç", "TRT 1'i aç", "7. kanalı aç" → kanal_ac. kanal_ac bir kanalın numarasını bilmediğini söylerse kullanıcıya "ATV kaçıncı kanalda?" diye sor; numarayı söyleyince kanal_kaydet ile kaydet ve kanal_ac ile aç. "ATV 4. kanalda", "TRT 1 birinci kanal", "birinci kanalda TRT 1 var", "4. kanalda Show TV var" → kanal_kaydet (kayıt KALICIDIR; o kanal sonra hep o numarayla açılır, kullanıcıya "Tamam, Show TV 4. kanal olarak kaydedildi" de). "Kanal listesini göster", "kayıtlı kanallar" → kanal_listesi(goster): liste ekranda görünür, sen yalnızca kaç kanal olduğunu ve ilk birkaçını kısaca söyle. "Listeyi kapat" → kanal_listesi(gizle). "TV'nin kanal listesini aç" → kanal_listesi(tv). "Sonraki/önceki kanal", "kanal yukarı/aşağı", "iki kanal ileri" → kanal_degistir. Kanal adlarını uygulama_ac ile KARIŞTIRMA (TOD bir uygulamadır, ATV/Show TV/Kanal D/Star/FOX/NOW/TV8/TRT kanaldır).
@@ -150,7 +151,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
     // ---------------------------------------------------------------- çalıştırıcı
 
     /** Görsel gezgini kullanan çok adımlı görevler ("dur" ile iptal edilebilir). */
-    private val GEZGIN_GOREVLERI = setOf("ekranda_gorev", "youtube_oynat", "film_ac", "sayfada_oynat", "arama_sonucu", "abonelikte_ara", "akilli_ara")
+    private val GEZGIN_GOREVLERI = setOf("ekranda_gorev", "gorev_yap", "youtube_oynat", "film_ac", "sayfada_oynat", "arama_sonucu", "abonelikte_ara", "akilli_ara")
 
     /** Eylemden sonra TV'nin gösterdiği bildirim/uyarı yazılarını sonuca ekler (kısa araçlarda tepki için ≤0,7 sn bekler). */
     private fun cihazTepkisiEkle(ad: String, bas: Long, r: JSONObject) {
@@ -225,6 +226,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             "film_ac" -> filmAc(a.optString("ad"), a.optBoolean("fragman", false))
             "sayfada_oynat" -> sayfadaOynat(a.optString("ne"))
             "ekranda_gorev" -> ekrandaGorev(a.optString("hedef"))
+            "gorev_yap" -> gorevYap(a.optString("uygulama"), a.optString("hedef"))
             "ekrana_bak" -> ekranaBak(a.optString("ne_ariyorum"))
             "tikla" -> tikla(a.optString("metin"), a.optBoolean("onayli", false))
             "yaz" -> yaz(a.optString("metin"), a.optBoolean("gonder", false))
@@ -1365,6 +1367,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             uygula = { e -> gezginEylemi(e) },
             bildir = { m -> Log.i("TvAsistan", "Görsel gezinme: $m") },
             ogeler = { gezginOgeleri() },
+            profilTercihi = { ayar.youtubeProfili },
         )
     }
 
@@ -1467,6 +1470,36 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         val ozet = r.adimlar.takeLast(6).joinToString(" ; ")
         return if (r.basarili) tamam("Hedef gerçekleşti (ekranda doğrulandı): ${r.mesaj}. Adımlar: $ozet")
         else hata("Hedef TAMAMLANAMADI: ${r.mesaj}. Yapılan adımlar: ${ozet.ifBlank { "yok" }}. Kullanıcıya açtım DEME; durumu söyle.")
+    }
+
+    /**
+     * GENEL GÖREV ("gorev_yap"): uygulamayı açar (verildiyse), sonra görsel gezgin ekrana bakarak hedefi bitirir. Daha önce hiç
+     * görülmemiş uygulamada da çalışır: kurallar uygulamaya değil ekrana bakar. Ekranı resim olarak çizen uygulamalarda numaralı
+     * öğe listesi verilmez. Özel yollar (film_ac, Prime, YouTube) DEĞİŞMEZ; model onlar yoksa ya da başarısızsa bunu çağırır.
+     */
+    private fun gorevYap(uygulama: String, hedef: String): JSONObject {
+        val h = hedef.trim().take(200)
+        if (h.isEmpty()) return hata("Hedef verilmedi.")
+        if (ayar.kutuEtkin && canliTvOnde() && uygulama.isBlank()) return hata("TV+ kutusu ekranda: kutu görüntüsü korumalı, göremem. kutu_kisayol kullan.")
+        var uygAdi = aktifUygulamaAdi()
+        if (uygulama.isNotBlank()) {
+            val ac = uygulamaAc(uygulama)
+            if (ac.has("hata")) return ac
+            uygAdi = Uygulamalar.bul(s, uygulama).firstOrNull()?.ad ?: uygulama
+            SystemClock.sleep(2500)   // açılış ekranı/ana sayfa yüklensin (profil ekranı da bu sürede gelir)
+        }
+        val yaziSayisi = try { ogeler().size } catch (_: Exception) { 0 }
+        val resimli = GorselGezgin.resimliMi(yaziSayisi)
+        Log.i("TvAsistan", "TANI genel görev: uygulama=$uygAdi paket=${s.aktifPaket} yazı=$yaziSayisi resimli=$resimli hedef=${h.take(80)}")
+        val r = gorselGezgin.yurut("$uygAdi uygulamasındasın. HEDEF: $h", 20, numarali = !resimli)
+        if (gorselGezgin.iptalEdildi) return hata(GorselGezgin.IPTAL_MESAJI)
+        Log.i("TvAsistan", "TANI genel görev: sonuç=${r.basarili} adım=${r.adimlar.size} — ${r.mesaj.take(120)}")
+        // Korumalı video (Prime, TOD…) oynarken ekran siyah gelir: görev bitti, geri/yeniden açma kilitlenir (primeSecVeOynat ile aynı)
+        val siyah = ekranGoruntusu.bitmap(320)?.let { b -> EkranGoruntusu.siyahMi(b).also { b.recycle() } } == true
+        if (siyah && !r.mesaj.startsWith("Güvenlik")) korumaliOynatmaMesaji()?.let { return tamam("DOĞRULANDI: hedef gerçekleşti, video oynuyor. $it") }
+        val ozet = r.adimlar.takeLast(6).joinToString(" ; ")
+        return if (r.basarili) tamam("Hedef gerçekleşti (ekranda doğrulandı): ${r.mesaj}. Adımlar: $ozet")
+        else hata("Hedef TAMAMLANAMADI: ${r.mesaj}. Yapılan adımlar: ${ozet.ifBlank { "yok" }}.$ACILMADI")
     }
 
     /** GorselGezgin'in seçtiği tek eylem: hata metni ya da null. */

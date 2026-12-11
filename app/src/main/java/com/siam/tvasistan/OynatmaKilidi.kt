@@ -26,7 +26,7 @@ class OynatmaKilidi {
         }
 
         /** Oynayan videoyu bozan/yeniden başlatan araçlar. */
-        private val YENIDEN_ACAN = setOf("abonelikte_ara", "akilli_ara", "icerik_ara", "film_ac", "uygulama_ac", "ekranda_gorev", "sayfada_oynat")
+        private val YENIDEN_ACAN = setOf("abonelikte_ara", "akilli_ara", "icerik_ara", "film_ac", "uygulama_ac", "ekranda_gorev", "gorev_yap", "sayfada_oynat")
 
         const val TAMAM_MESAJI = "VİDEO OYNUYOR: akış uygulaması önde ve görüntü kopya korumalı olduğu için ekran SİYAH görünüyor; " +
             "bu, oynatıcının açık olduğunu gösterir. GÖREV TAMAMLANDI: geri ÇIKMA, başka tuşa BASMA, yeniden ARAMA/AÇMA. " +
