@@ -71,7 +71,7 @@ class SozDenetcisiRetTest {
         val i = SozDenetcisi.degerlendir("Maalesef şu an maç listesine ulaşamıyorum, sistemde teknik bir sorun var.", emptyList())
         assertNotNull(i)
         assertTrue(i!!.ret)
-        assertTrue(SozDenetcisi.duzeltmeMesaji(i).contains("internette_arastir"))
+        assertTrue(SozDenetcisi.duzeltmeMesaji(i).contains("bilgi(islem=arastir)"))
     }
 
     @Test fun sistemselNedenlerleIhlaldir() =

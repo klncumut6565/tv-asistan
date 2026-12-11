@@ -24,6 +24,8 @@ class MetinKomut(
     private val ekran: () -> Pair<ByteArray?, String> = { null to "Ekran görüntüsü alınamadı." },
     /** Yazılı modda TV hoparlöründen Jülide'nin KENDİ sesiyle söyletme (sesli oturum üzerinden); sonuç JSON. */
     private val soyle: ((String) -> JSONObject)? = null,
+    /** Modelin üst araç çağrısını iç araca çevirir (bkz. AracYonlendirici). Varsayılan: çevirmeden. */
+    private val cevir: (String, JSONObject) -> AracYonlendirici.Cagri = { ad, a -> AracYonlendirici.Cagri(ad, a) },
 ) {
     /**
      * basari: true = son eylem aracı başarıyla çalıştı, false = başarısız ya da komut işlenemedi,
@@ -56,7 +58,7 @@ class MetinKomut(
         private val JSON = "application/json; charset=utf-8".toMediaType()
         private const val EK_TALIMAT = "\n\nYAZILI KOMUT MODU: Kullanıcı telefondan YAZIYLA komut veriyor; sesli konuşma yok. " +
             "Görevi araçlarla yap; sonra ne yaptığını 1-2 kısa Türkçe cümleyle yaz. Araç başarısız olduysa ya da doğrulanmadıysa " +
-            "'yaptım/açtım' DEME, ne olduğunu dürüstçe yaz. Belirsizse kısa bir soru sor. Ekranı görmen gerekirse ekrana_bak çağır: " +
+            "'yaptım/açtım' DEME, ne olduğunu dürüstçe yaz. Belirsizse kısa bir soru sor. Ekranı görmen gerekirse ekran(islem=bak) çağır: " +
             "görüntü araç sonucunun yanında sana gelir. Geçmişteki [Yapılanlar: ...] notları önceki komutlarda gerçekten yapılanlardır. " +
             "SENİN YAZDIĞIN CEVAP HOPARLÖRDEN ÇIKMAZ, yalnız telefonda görünür. Kullanıcı bir şeyi TV'de/hoparlörden SESLİ söylemeni, " +
             "tekrarlamanı, okumanı, duyurmanı isterse (şaka modunda tekrarlanacak söz dahil) → sesli_soyle(metin) çağır; metin kullanıcının " +
@@ -177,10 +179,12 @@ class MetinKomut(
             val yanitlar = JSONArray()
             val gorseller = JSONArray()
             for (c in cagrilar) {
-                val ad = c.optString("name")
-                val args = c.optJSONObject("args") ?: JSONObject()
+                val modelAdi = c.optString("name")
+                val ic = cevir(modelAdi, c.optJSONObject("args") ?: JSONObject())
+                val ad = ic.ad
+                val args = ic.args
                 ara("Çalışıyor: ${ad.replace('_', ' ')}…")
-                val r = try {
+                val r = if (ad == AracYonlendirici.GECERSIZ) args else try {
                     koruma.denetle(ad, args) ?: when {
                         ad == "ekrana_bak" -> ekranaBak(args, gorseller)
                         ad == "sesli_soyle" && soyle != null -> soyle.invoke(args.optString("metin"))
@@ -192,7 +196,7 @@ class MetinKomut(
                 kayitlar += SozDenetcisi.AracKaydi(ad, hata == null, hata)
                 ozetler += "$ad: " + (hata?.let { "HATA ${it.take(100)}" } ?: r.optString("sonuc").ifBlank { r.optString("mesaj") }.ifBlank { "ok" }.take(140))
                 Log.i(ETIKET, "Yazılı komut aracı: $ad ${if (hata == null) "ok" else "hata: $hata"}")
-                yanitlar.put(JSONObject().put("functionResponse", JSONObject().put("name", ad).put("response", r)))
+                yanitlar.put(JSONObject().put("functionResponse", JSONObject().put("name", modelAdi).put("response", AracYonlendirici.sonucuCevir(r))))
             }
             // Ekran görüntüsü araç sonucunun YANINDA aynı mesajda gider (07.12.2026'da 3.6/3.5-lite/2.5 ile denendi)
             for (i in 0 until gorseller.length()) yanitlar.put(gorseller.get(i))

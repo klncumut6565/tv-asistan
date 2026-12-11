@@ -100,9 +100,16 @@ class DavranisTesti {
             }
             val parcalar = cevap.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts") ?: JSONArray()
             val cagri = (0 until parcalar.length()).mapNotNull { parcalar.optJSONObject(it)?.optJSONObject("functionCall") }.firstOrNull()
-            val gelenAd = cagri?.optString("name") ?: "YOK"
-            val args = cagri?.optJSONObject("args") ?: JSONObject()
-            val gelen = if (cagri == null) "YOK (yalnız konuştu)" else "$gelenAd $args"
+            // Model ÜST araç çağırır; beklenenler iç (eski) adlarla yazılı: uygulamadaki gibi çevirip karşılaştır
+            val baglam = when (v.optString("baglam")) {
+                "youtube" -> AracYonlendirici.Baglam.YOUTUBE
+                "tarayici" -> AracYonlendirici.Baglam.TARAYICI
+                else -> AracYonlendirici.Baglam.DIGER
+            }
+            val ic = cagri?.let { AracYonlendirici.cevir(it.optString("name"), it.optJSONObject("args") ?: JSONObject()) { baglam } }
+            val gelenAd = ic?.ad ?: "YOK"
+            val args = ic?.args ?: JSONObject()
+            val gelen = if (cagri == null) "YOK (yalnız konuştu)" else "${cagri.optString("name")} ${cagri.optJSONObject("args") ?: "{}"} → $gelenAd $args"
 
             var neden = ""
             when {
@@ -117,7 +124,7 @@ class DavranisTesti {
                     }
                 }
             }
-            sonuclar += Sonuc(id, tur, soz, neden.isEmpty(), if (kabul.isEmpty()) "araç yok" else kabul.joinToString("/"), gelen.take(140), neden)
+            sonuclar += Sonuc(id, tur, soz, neden.isEmpty(), if (kabul.isEmpty()) "araç yok" else kabul.joinToString("/"), gelen.take(220), neden)
             println((if (neden.isEmpty()) "GEÇTİ " else "KALDI ") + "$id: '$soz' → $gelen ${if (neden.isEmpty()) "" else "← $neden"}")
             Thread.sleep(6_500) // ücretsiz kota: dakikada ~9 istek
         }

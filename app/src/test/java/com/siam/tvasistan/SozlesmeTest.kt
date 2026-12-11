@@ -10,8 +10,9 @@ import java.io.File
  * Yakalanan hata türü: bir tarafta var olan bir şeyin öbür tarafta sessizce kaybolması. Örnek: v0.1.96'ya dönüşte
  * telefondaki "TV'yi güncelle" ve "Jülide'nin sesi" düğmeleri TV'de karşılıksız kaldı, kimse fark etmedi.
  *
- *  1. Gemini'ye tanımlanan her araç (bildirimler) Araclar.calistir'de karşılanıyor, karşılanan her araç tanımlı.
- *  2. Sistem talimatında adı geçen her araç gerçekten tanımlı.
+ *  1. Her iç araç (eskiBildirimler) Araclar.calistir'de karşılanıyor; modele gösterilen her üst araç (bildirimler) ve islem
+ *     değeri AracYonlendirici ile bir iç araca çevriliyor.
+ *  2. Sistem talimatında adı geçen her araç ve islem gerçekten tanımlı; eski iç araç adları anılmıyor.
  *  3. Hızlı yolun ürettiği ve tekrar korumasında muaf tutulan araç adları tanımlı.
  *  4. Telefon sayfasının gönderdiği her olay TV'de karşılanıyor; TV'nin gönderdiği her olay telefonda dinleniyor.
  */
@@ -35,11 +36,13 @@ class SozlesmeTest {
 
     private val araclar by lazy { kaynak("Araclar.kt") }
 
-    /** Gemini'ye tanımlanan araçlar. */
-    private val tanimli by lazy {
-        val l = AracTanimi.bildirimler()
-        (0 until l.length()).map { l.getJSONObject(it).getString("name") }.toSet()
-    }
+    private fun adlar(l: org.json.JSONArray) = (0 until l.length()).map { l.getJSONObject(it).getString("name") }.toSet()
+
+    /** Gemini'ye tanımlanan ÜST araçlar (modelin gördüğü). */
+    private val tanimli by lazy { adlar(AracTanimi.bildirimler()) }
+
+    /** İç (eski) araçlar: Araclar.calistir bunlarla çalışır, üst araçlar bunlara çevrilir. */
+    private val ic by lazy { adlar(AracTanimi.eskiBildirimler()) }
 
     private fun farkYok(neyi: String, eksik: Set<String>) =
         assertTrue("$neyi: ${eksik.sorted()}", eksik.isEmpty())
@@ -52,23 +55,67 @@ class SozlesmeTest {
         val son = Regex("""\n {4}(private )?fun (?!calistir)""").find(sonra)?.range?.first ?: sonra.length
         val dagitim = bul("""^\s+"([a-z_]+)"(?:, "[a-z_]+")* ->""", sonra.substring(0, son), setOf(RegexOption.MULTILINE))
 
-        assertTrue("Araç listesi okunamadı (${tanimli.size})", tanimli.size >= 40)
-        farkYok("Gemini'ye tanımlı ama calistir'de KARŞILIĞI YOK (model çağırınca 'bilinmeyen araç' olur)", tanimli - dagitim)
-        farkYok("calistir'de var ama Gemini'ye TANIMLI DEĞİL (model hiç çağıramaz)", dagitim - tanimli)
+        assertTrue("İç araç listesi okunamadı (${ic.size})", ic.size >= 40)
+        farkYok("İç araç tanımlı ama calistir'de KARŞILIĞI YOK", ic - dagitim)
+        farkYok("calistir'de var ama iç araç olarak TANIMLI DEĞİL", dagitim - ic)
+    }
+
+    @Test fun ustAraclarYonlendiriciyleEslesir() {
+        farkYok("Modele tanımlı ama yönlendiricide YOK", tanimli - AracYonlendirici.UST_ARACLAR)
+        farkYok("Yönlendiricide var ama modele TANIMLI DEĞİL", AracYonlendirici.UST_ARACLAR - tanimli)
+        assertTrue("Model az araç görmeli (${tanimli.size})", tanimli.size <= 16)
+        // Her üst aracın islem seçenekleri yönlendiricinin bildiği islem listesiyle aynı
+        val l = AracTanimi.bildirimler()
+        for (i in 0 until l.length()) {
+            val f = l.getJSONObject(i)
+            val ad = f.getString("name")
+            val bilinen = AracYonlendirici.ISLEMLER[ad] ?: continue
+            val sec = f.getJSONObject("parameters").getJSONObject("properties").getJSONObject("islem").getJSONArray("enum")
+            val tanimdaki = (0 until sec.length()).map { sec.getString(it) }.toSet()
+            farkYok("$ad: tanımda olup yönlendiricide olmayan islem", tanimdaki - bilinen.toSet())
+            farkYok("$ad: yönlendiricide olup tanımda olmayan islem", bilinen.toSet() - tanimdaki)
+        }
+    }
+
+    @Test fun herCeviriIcAracaGider() {
+        val hedefler = mutableSetOf<String>()
+        val ornek = org.json.JSONObject().put("sorgu", "x").put("ad", "x").put("hedef", "x").put("metin", "x").put("kanal", "x")
+        for ((ust, islemler) in AracYonlendirici.ISLEMLER) for (islem in islemler) {
+            val c = AracYonlendirici.cevir(ust, org.json.JSONObject(ornek.toString()).put("islem", islem)) { AracYonlendirici.Baglam.DIGER }
+            assertTrue("$ust($islem) çevrilemedi", c.ad != AracYonlendirici.GECERSIZ)
+            hedefler += c.ad
+        }
+        for (b in AracYonlendirici.Baglam.values()) for (p in listOf("", "YouTube", "Spotify", "tarayıcı", "Prime Video"))
+            for (t in listOf("", "film", "muzik")) for (s in listOf(false, true)) for (fr in listOf(false, true)) {
+                val a = org.json.JSONObject().put("sorgu", "x").put("platform", p).put("tur", t).put("sadece_ara", s).put("fragman", fr)
+                hedefler += AracYonlendirici.cevir("icerik", a) { b }.ad
+            }
+        for (ad in listOf("gorev", "imlec", "ses", "medya")) hedefler += AracYonlendirici.cevir(ad, ornek) { AracYonlendirici.Baglam.DIGER }.ad
+        farkYok("Üst araç OLMAYAN iç araca çevriliyor", hedefler - ic)
+        // Modelin artık ulaşamadığı iç araçlar bilerek bu kadar (yenisi eklenirse burada görünür)
+        farkYok("Hiçbir üst araçtan ulaşılamayan iç araç", ic - hedefler - setOf("icerik_ara", "abonelikte_ara", "ekranda_gorev"))
     }
 
     @Test fun talimattakiAraclarVar() {
-        val talimat = blok(araclar, "fun sistemTalimati", "fun calistir(")
-        val anilan = bul("""\b([a-z]+(?:_[a-z]+)+)\(""", talimat) + bul("""→ ([a-z]+(?:_[a-z]+)+)""", talimat)
+        val talimat = blok(araclar, "fun talimatMetni", "\"\"\".trim()")
+        val anilan = bul("""\b([a-z]+(?:_[a-z]+)*)\(""", talimat)
         assertTrue("Talimatta araç adı okunamadı (${anilan.size})", anilan.size >= 10)
         farkYok("Sistem talimatı OLMAYAN araçları anıyor", anilan - tanimli)
+        // "ekran(islem=tikla)" gibi anılan her islem o araçta gerçekten var
+        val yanlis = Regex("""\b([a-z]+)\(islem=([a-z_]+)""").findAll(talimat)
+            .map { it.groupValues[1] to it.groupValues[2] }
+            .filter { (ad, islem) -> islem !in AracYonlendirici.ISLEMLER[ad].orEmpty() }
+            .map { "${it.first}(islem=${it.second})" }.toSet()
+        farkYok("Talimatta olmayan islem", yanlis)
+        // Eski iç araç adları talimatta anılmamalı (model onları göremez)
+        farkYok("Talimat ESKİ araç adı anıyor", bul("""\b([a-z]+(?:_[a-z]+)+)\b""", talimat).intersect(ic - tanimli - AracYonlendirici.ISLEMLER.values.flatten().toSet()))
     }
 
     @Test fun hizliYolVeKorumaAdlariVar() {
         val hizli = bul("""Komut\("([a-z_]+)"""", kaynak("HizliKomut.kt"))
         assertTrue(hizli.isNotEmpty())
-        farkYok("Hızlı yol OLMAYAN aracı çağırıyor", hizli - tanimli)
-        farkYok("Tekrar korumasında muaf tutulan ad araç değil (eski ad?)", AracKorumasi.MUAF - tanimli)
+        farkYok("Hızlı yol OLMAYAN aracı çağırıyor", hizli - ic)
+        farkYok("Tekrar korumasında muaf tutulan ad araç değil (eski ad?)", AracKorumasi.MUAF - ic)
     }
 
     @Test fun telefonVeTvMesajlariEslesir() {

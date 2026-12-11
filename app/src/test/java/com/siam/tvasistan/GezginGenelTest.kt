@@ -56,16 +56,18 @@ class GorevYapTanimTest {
 
     @Test fun talimattaGenelGorevKuraliVar() {
         val t = talimat.lines().firstOrNull { it.trimStart().startsWith("- GENEL GÖREV") } ?: error("GENEL GÖREV kuralı yok")
-        assertTrue(t.contains("gorev_yap("))
+        assertTrue(t.contains("gorev(hedef, uygulama)"))
         assertTrue(t.contains("BİR kez"))
-        assertTrue(t.contains("Abonelik dışı ücretli"))
+        assertTrue(talimat.contains("Abonelik dışı ÜCRETLİ"))
     }
 
     @Test fun aracAciklamasiGuvenligiSoyler() {
         val l = AracTanimi.bildirimler()
-        val a = (0 until l.length()).map { l.getJSONObject(it) }.first { it.getString("name") == "gorev_yap" }
-        assertTrue(a.getString("description").contains("satın al"))
+        val a = (0 until l.length()).map { l.getJSONObject(it) }.first { it.getString("name") == "gorev" }
+        assertTrue(a.getString("description").contains("Satın al"))
+        assertTrue(a.getString("description").contains("Abonelik dışı ücretli"))
         val p = a.getJSONObject("parameters")
         assertEquals("hedef", p.getJSONArray("required").getString(0))
+        assertEquals("gorev_yap", AracYonlendirici.cevir("gorev", JSONObject().put("hedef", "x")) { AracYonlendirici.Baglam.DIGER }.ad)
     }
 }

@@ -99,7 +99,7 @@ object SozDenetcisi {
     fun duzeltmeMesaji(i: Ihlal): String = if (i.ret)
         "[SİSTEM DENETİMİ — bu mesaj kullanıcıdan DEĞİL, Jülide'nin denetim sisteminden] " +
             "Az önce \"${i.iddia}\" anlamına gelen bir şey söyledin, ama ${i.neden}. Bir sorun olduğunu bilemezsin. " +
-            "Kullanıcıya kısaca \"Bir saniye, kontrol ediyorum\" de ve HEMEN uygun aracı çağır: bilgi/güncel soru ise internette_arastir, " +
+            "Kullanıcıya kısaca \"Bir saniye, kontrol ediyorum\" de ve HEMEN uygun aracı çağır: bilgi/güncel soru ise bilgi(islem=arastir), " +
             "TV işlemi ise ilgili araç. Araç gerçekten hata dönerse o zaman nedenini kısaca söyle. " +
             "Bu iş için hiçbir araç yoksa yalnız bunu kısaca söyle. Bu mesajdan kullanıcıya söz etme."
     else

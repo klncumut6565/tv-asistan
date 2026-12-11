@@ -97,7 +97,7 @@ class GeminiLive(private val d: Dinleyici) {
     private val aracYurutucu = Executors.newSingleThreadExecutor()
     /** Uzun süren bilgi araçları ayrı kuyrukta: araştırma sürerken TV komutları (ses, kanal...) beklemez. */
     private val bilgiYurutucu = Executors.newFixedThreadPool(2)
-    private val BILGI_ARACLARI = setOf("internette_arastir", "internette_ara", "doviz_kuru", "hava_durumu")
+    private val BILGI_ARACLARI = setOf("bilgi", "internette_arastir", "internette_ara", "doviz_kuru", "hava_durumu")
 
     @Volatile private var ws: WebSocket? = null
     @Volatile private var kapatildi = false

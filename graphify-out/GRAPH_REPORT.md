@@ -1,17 +1,17 @@
 # Graph Report - tv-asistan  (2026-12-11)
 
 ## Corpus Check
-- 130 files · ~114,635 words
+- 131 files · ~117,255 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 14 file(s) not represented in the graph (top: .xml 5, (none) 4, .bat 2)
 
 ## Summary
-- 1928 nodes · 4576 edges · 104 communities (61 shown, 43 thin omitted)
-- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 210 edges (avg confidence: 0.89)
+- 1947 nodes · 4656 edges · 103 communities (58 shown, 45 thin omitted)
+- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 212 edges (avg confidence: 0.89)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `36580dce`
+- Built from commit: `43bb047c`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -26,8 +26,8 @@
 - MainActivity
 - log
 - Adb
-- Uzak
-- .telefonuAyarla
+- .oturumBaslat
+- .yakala
 - AsistanServisi
 - Panel
 - .oturumBaslat
@@ -40,9 +40,9 @@
 - model
 - steps
 - .ayristir
-- MetinKomut
+- .durum
 - KutuKisayol
-- .liste
+- Test
 - pages.yml
 - KanalListesiPenceresi
 - Uyandirma.kt
@@ -53,7 +53,6 @@
 - BaglantiSecici
 - .normal
 - SozlesmeTest
-- Runnable
 - arastirma.js
 - CleanYourTV → Jülide (tv-asistan) Entegrasyon Raporu
 - AsistanAsistan.kt
@@ -61,6 +60,7 @@
 - GoogleGezgini
 - app.js
 - Test
+- .gorevYap
 - .ayristir
 - AracKorumasi
 - CihazTepkisi
@@ -68,9 +68,8 @@
 - KanitDuzeyi
 - DinlemeKapisiTest.kt
 - .normal
-- TelefonKoprusu.kt
 - YouTubeSeciciTest
-- UzakSessizlikTest.kt
+- KanalHafizasiTest
 - Mod
 - steps
 - with
@@ -78,21 +77,19 @@
 - ArastirmaciAnahtarTest.kt
 - .getir
 - DOKUNULMAZLAR (açık istek olmadan değişmez)
-- BaglantiYonuTest.kt
+- AsistanTanima
 - Baglam
 - .suruyor
-- GezginOdakTest
 - Oturum Özeti — 27.10 → 01.11.2026
-- kontrol-dal.yml
+- with
 - Oturum Özeti — 6–10 Kasım 2026
 - Üçüncü Taraf Bildirimleri
 - Jülide — LG webOS sürümü
-- steps
-- Durum
+- GestureResultCallback
+- on
 - .tarayiciAdiMi
 - apk.yml
 - araclar.js
-- Oturum Özeti — 26/27.10.2026
 - tv-temizlik.sh
 - vercel.json
 - davranis.yml
@@ -105,8 +102,8 @@
 - Arastirmaci
 
 ## God Nodes (most connected - your core abstractions)
-1. `Araclar` - 157 edges
-2. `AsistanServisi` - 89 edges
+1. `Araclar` - 158 edges
+2. `AsistanServisi` - 90 edges
 3. `MainActivity` - 35 edges
 4. `Adb` - 26 edges
 5. `KaynakTest` - 24 edges
@@ -117,25 +114,29 @@
 10. `TvArayuz` - 21 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Görsel gezgin düzeltmeleri (odak, basış, bekleme)` --references--> `GezginOdakTest`  [INFERRED]
-  docs/OTURUM_OZETI_2026-12-11.md → app/src/test/java/com/siam/tvasistan/GezginOdakTest.kt
 - `F8 — Uygulama kategorileri · P2` --references--> `Uyg`  [INFERRED]
   docs/CLEANYOURTV_ENTEGRASYON_RAPORU.md → app/src/main/java/com/siam/tvasistan/Uygulamalar.kt
-- `Açık işler / sonraki adımlar` --references--> `SessizCikis`  [INFERRED]
-  docs/OTURUM_OZETI_2026-10-27.md → app/src/main/java/com/siam/tvasistan/Ses.kt
 - `Çalışma akışı (her değişiklikte)` --references--> `Araclar`  [INFERRED]
   AGENTS.md → app/src/main/java/com/siam/tvasistan/Araclar.kt
 - `F2 — `tv_kapat` / `uyku_zamanlayicisi` · P1` --references--> `Araclar`  [INFERRED]
   docs/CLEANYOURTV_ENTEGRASYON_RAPORU.md → app/src/main/java/com/siam/tvasistan/Araclar.kt
+- `Mimari` --references--> `Araclar`  [INFERRED]
+  README.md → app/src/main/java/com/siam/tvasistan/Araclar.kt
+- `2.1 Teknoloji ve mimari` --references--> `AsistanServisi`  [INFERRED]
+  docs/CLEANYOURTV_ENTEGRASYON_RAPORU.md → app/src/main/java/com/siam/tvasistan/AsistanServisi.kt
 
 ## Import Cycles
 - None detected.
 
-## Communities (104 total, 43 thin omitted)
+## Communities (103 total, 45 thin omitted)
 
 ### Community 1 - "GeminiLive"
-Cohesion: 0.09
-Nodes (6): GeminiLive, Dinleyici, WebSocketListener, KaliciHata, KotaHatasi, kotaMi()
+Cohesion: 0.05
+Nodes (16): DOKUNULMAZLAR (açık istek olmadan değişmez), GeminiLive, Dinleyici, WebSocketListener, KaliciHata, KotaHatasi, kotaMi(), Kasa (+8 more)
+
+### Community 2 - "TelefonKoprusu"
+Cohesion: 0.11
+Nodes (3): AnahtarKurulum, TelefonKoprusu, WebSocketListener
 
 ### Community 3 - ".degerlendir"
 Cohesion: 0.12
@@ -146,7 +147,7 @@ Cohesion: 0.17
 Nodes (9): OdakBulucu, Durum, BELIRSIZ, BULUNDU, DEGISMEDI, SAYFA_DEGISTI, Kutu, Sonuc (+1 more)
 
 ### Community 6 - "Araclar"
-Cohesion: 0.11
+Cohesion: 0.12
 Nodes (4): Araclar, Numarali, OdakKaydi, Oge
 
 ### Community 7 - ".istemMetni"
@@ -158,28 +159,28 @@ Cohesion: 0.07
 Nodes (14): MainActivity, Kategori, KUMANDA, SES, SISTEM, TV, UYGULAMALAR, YAPAY_ZEKA (+6 more)
 
 ### Community 9 - "log"
-Cohesion: 0.08
-Nodes (11): Cihaz, AcilisAlici, ServisOnarim, background_color, display, icons, lang, name (+3 more)
+Cohesion: 0.06
+Nodes (13): Cihaz, Girisler, Giris, AcilisAlici, ServisOnarim, background_color, display, icons (+5 more)
 
 ### Community 10 - "Adb"
 Cohesion: 0.09
 Nodes (4): Adb, Hata, Mesaj, Uyku
 
-### Community 11 - "Uzak"
-Cohesion: 0.16
-Nodes (7): Ayarlar, Uzak, Model, Yapilandirma, SesTercihiTest, UzakSesTest, 2.2 Sesli komut akışı
+### Community 12 - ".yakala"
+Cohesion: 0.11
+Nodes (13): Sonuc, Ayni, Hata, Siyah, Yeni, TakeScreenshotCallback, Dogrulama, noktaBul() (+5 more)
 
-### Community 12 - ".telefonuAyarla"
-Cohesion: 0.19
-Nodes (4): Guncelleme, Surum, Kasa, Mimari
+### Community 13 - "AsistanServisi"
+Cohesion: 0.08
+Nodes (9): AsistanServisi, Durum, BAGLANIYOR, BOSTA, DINLIYOR, Guncelleme, Surum, F2 — `tv_kapat` / `uyku_zamanlayicisi` · P1 (+1 more)
 
 ### Community 14 - "Panel"
 Cohesion: 0.10
 Nodes (6): Panel, KureKatmani, Halka, Kivilcim, Parcacik, NumaraKatmani
 
 ### Community 15 - ".oturumBaslat"
-Cohesion: 0.10
-Nodes (6): Oynatici, pcmRms(), SesKapisi, sesSeviyesi(), SessizCikis, 2.1 Teknoloji ve mimari
+Cohesion: 0.09
+Nodes (8): Oynatici, sesSeviyesi(), SessizCikis, Açık işler / sonraki adımlar, Cihaz gerçekleri (Toshiba 50UA3D63DT), MİKROFON — kesin teşhis, Oturum Özeti — 26/27.10.2026, Tamamlanan işler
 
 ### Community 18 - "lg.js"
 Cohesion: 0.11
@@ -190,12 +191,12 @@ Cohesion: 0.14
 Nodes (32): at(), b(), ce(), constructor(), decrypt(), destroy(), digest(), digestInto() (+24 more)
 
 ### Community 20 - "GorselGezgin.kt"
-Cohesion: 0.07
-Nodes (37): EkranGoruntusu, Sonuc, Ayni, Hata, Siyah, Yeni, TakeScreenshotCallback, aciklama() (+29 more)
+Cohesion: 0.12
+Nodes (23): aciklama(), Eylem, Bekle, Kaydir, OgeTikla, Tikla, Tus, Yaz (+15 more)
 
 ### Community 22 - "6. Öneri ayrıntıları: yöntem, izin, uyumluluk"
-Cohesion: 0.12
-Nodes (10): 6. Öneri ayrıntıları: yöntem, izin, uyumluluk, F10 — TV'nin bir kerelik temizliği · P3, F11 / F12, F1 — `cihaz_durumu` aracı · P1, F3 — Servis kendini onarma (`ServisOnarim`, YENİ) · P1, F5 — Ayar sayfalarını açma · P1, F6 — HDMI / kaynak değiştirme · P2, F7 — GuardRevival (süreç diriltme) · P2 (+2 more)
+Cohesion: 0.17
+Nodes (9): 6. Öneri ayrıntıları: yöntem, izin, uyumluluk, F10 — TV'nin bir kerelik temizliği · P3, F11 / F12, F1 — `cihaz_durumu` aracı · P1, F5 — Ayar sayfalarını açma · P1, F6 — HDMI / kaynak değiştirme · P2, F7 — GuardRevival (süreç diriltme) · P2, F8 — Uygulama kategorileri · P2 (+1 more)
 
 ### Community 23 - "model"
 Cohesion: 0.18
@@ -208,10 +209,6 @@ Nodes (15): runs-on, steps, IMZA_DOSYASI, IMZA_KEYSTORE_B64, IMZA_SIFRE, jobs, d
 ### Community 26 - ".ayristir"
 Cohesion: 0.19
 Nodes (10): FilmKaynagi, Film, Fragman, Karar, Abonelik, Izlenemez, TvPlus, Ucretsiz (+2 more)
-
-### Community 29 - "MetinKomut"
-Cohesion: 0.27
-Nodes (4): MetinKomut, KotaHatasi, ModelYok, Sonuc
 
 ### Community 33 - "pages.yml"
 Cohesion: 0.08
@@ -226,32 +223,28 @@ Cohesion: 0.09
 Nodes (22): jobs, paketle, name, on, push, workflow_dispatch, runs-on, steps (+14 more)
 
 ### Community 37 - "Araclar.kt"
-Cohesion: 0.12
-Nodes (5): GestureResultCallback, Imlec, Mod, EL, FARE
+Cohesion: 0.15
+Nodes (4): Imlec, Mod, EL, FARE
 
 ### Community 38 - "Bellek"
 Cohesion: 0.20
 Nodes (7): Bellek, Kayit, Sonuc, Eklendi, Reddedildi, Tazelendi, BellekTest
 
 ### Community 39 - "HizliYol"
-Cohesion: 0.09
-Nodes (12): AGENTS.md — tv-asistan (Jülide), Kalıcı kurallar (tekrarlanan hatalardan), Proje özeti, Push ve rapor, Regresyon kontrol listesi, Test komutları, Çalışma akışı (her değişiklikte), HizliKomut (+4 more)
+Cohesion: 0.10
+Nodes (7): Çalışma akışı (her değişiklikte), HizliKomut, Komut, HizliYol, Kayit, KanalHafizasi, HizliKomutTest
 
 ### Community 40 - "BaglantiSecici"
-Cohesion: 0.16
-Nodes (5): BaglantiSecici, Baglanti, CerceveView, BaglantiYonu, Kutu
+Cohesion: 0.20
+Nodes (6): BaglantiSecici, Baglanti, CerceveView, BaglantiYonu, Kutu, BaglantiYonuTest
 
 ### Community 41 - ".normal"
-Cohesion: 0.14
-Nodes (6): SistemPaketleri, Uygulamalar, Uyg, 2.3 Mevcut araçlar (yeniden önerilmeyecek), F4 — Vestel korumalı paketler ve canlı TV ipucu · P1 (cihaz doğrulamasından sonra), Mevcut dosyalar (depoda var)
+Cohesion: 0.13
+Nodes (6): Ayarlar, SistemPaketleri, Uygulamalar, Uyg, 2.3 Mevcut araçlar (yeniden önerilmeyecek), Mevcut dosyalar (depoda var)
 
 ### Community 42 - "SozlesmeTest"
-Cohesion: 0.07
-Nodes (9): AracTanimi, P, DavranisTesti, GunlukKotaDoldu, Sonuc, FilmYonlendirmeTest, GezginGenelTest, GorevYapTanimTest (+1 more)
-
-### Community 43 - "Runnable"
-Cohesion: 0.24
-Nodes (3): Runnable, HizliYol, Kayit
+Cohesion: 0.06
+Nodes (15): AracTanimi, P, AracYonlendirici, Baglam, DIGER, TARAYICI, YOUTUBE, Cagri (+7 more)
 
 ### Community 44 - "arastirma.js"
 Cohesion: 0.23
@@ -262,8 +255,8 @@ Cohesion: 0.08
 Nodes (24): 10. Değiştirilmesi gerekebilecek dosyalar, 1. Yönetici özeti, 2.4 Olmayan yetenekler (doğrulandı), 2. Mevcut TV Asistanının doğrulanmış yetenekleri, 3.1 Toshiba / Vestel saha notları (`examples/toshiba-cosmos-android-tv/debloat.txt`), 3.2 Aşama 0 — Toshiba 50UA3D63DT doğrulama sonuçları (27.10.2026, ADB), 3. CleanYourTV'nin önemli dosyaları ve işlevleri, 4. Mimari ve teknoloji karşılaştırması (+16 more)
 
 ### Community 46 - "AsistanAsistan.kt"
-Cohesion: 0.19
-Nodes (4): AsistanAsistan, AsistanOturum, AsistanOturumServisi, AsistanTanima
+Cohesion: 0.27
+Nodes (4): AsistanAsistan, AsistanOturum, AsistanOturumServisi, 2.1 Teknoloji ve mimari
 
 ### Community 47 - "Oturum"
 Cohesion: 0.20
@@ -286,11 +279,11 @@ Cohesion: 0.31
 Nodes (3): GeminiArama, Sonuc, GeminiAramaTest
 
 ### Community 55 - "AracKorumasi"
-Cohesion: 0.22
-Nodes (3): AracKorumasi, AracKorumasiSonucTest, AracKorumasiTest
+Cohesion: 0.11
+Nodes (13): AGENTS.md — tv-asistan (Jülide), Kalıcı kurallar (tekrarlanan hatalardan), Proje özeti, Push ve rapor, Regresyon kontrol listesi, Test komutları, AracKorumasi, MetinKomut (+5 more)
 
 ### Community 56 - "CihazTepkisi"
-Cohesion: 0.26
+Cohesion: 0.33
 Nodes (3): CihazTepkisi, Kayit, CihazTepkisiTest
 
 ### Community 58 - "KanitDuzeyi"
@@ -298,8 +291,8 @@ Cohesion: 0.50
 Nodes (4): KanitDuzeyi, GUCLU, ORTA, YETERSIZ
 
 ### Community 60 - ".normal"
-Cohesion: 0.15
-Nodes (3): Kanallar, Kanal, KutuModu
+Cohesion: 0.14
+Nodes (4): Kanallar, Kanal, KutuModu, F4 — Vestel korumalı paketler ve canlı TV ipucu · P1 (cihaz doğrulamasından sonra)
 
 ### Community 62 - "YouTubeSeciciTest"
 Cohesion: 0.09
@@ -310,8 +303,8 @@ Cohesion: 0.22
 Nodes (9): Mod, BAGLANIYOR, BEKLIYOR, BILGI, DINLIYOR, HATA, ISLEM, KONUSUYOR (+1 more)
 
 ### Community 65 - "steps"
-Cohesion: 0.13
-Nodes (15): steps, GEMINI_TEST_ANAHTARI, GEMINI_TEST_MODELI, GEMINI_TEST_VAKALAR, env, if, name, run (+7 more)
+Cohesion: 0.22
+Nodes (9): steps, GEMINI_TEST_ANAHTARI, GEMINI_TEST_MODELI, GEMINI_TEST_VAKALAR, env, if, name, run (+1 more)
 
 ### Community 67 - "with"
 Cohesion: 0.25
@@ -326,8 +319,8 @@ Cohesion: 0.21
 Nodes (4): ResmiVeri, WebAlici, EngelHatasi, Yanit
 
 ### Community 71 - "DOKUNULMAZLAR (açık istek olmadan değişmez)"
-Cohesion: 0.06
-Nodes (21): DOKUNULMAZLAR (açık istek olmadan değişmez), DinlemeKapisi, Yol, GEMINI, YEREL, MikrofonBaslatici, MikrofonServisi, Açık işler (+13 more)
+Cohesion: 0.05
+Nodes (21): DinlemeKapisi, Yol, GEMINI, YEREL, MikrofonBaslatici, MikrofonServisi, GezginOdakTest, Açık işler (+13 more)
 
 ### Community 73 - "Baglam"
 Cohesion: 0.33
@@ -337,9 +330,9 @@ Nodes (6): Baglam, ABONELIK, DIGER, SPOTIFY, TARAYICI, YOUTUBE
 Cohesion: 0.33
 Nodes (5): Açık işler / sonraki adımlar, Kararlar, Oturum Özeti — 27.10 → 01.11.2026, Tamamlananlar (Android / Toshiba 50UA3D63DT, son sürüm v0.1.86), webOS (PEAQ PTV32WH-3026A, webOS 23) — webos/ klasörü, Android'den bağımsız
 
-### Community 77 - "kontrol-dal.yml"
-Cohesion: 0.25
-Nodes (7): jobs, kontrol, runs-on, name, on, push, branches
+### Community 77 - "with"
+Cohesion: 0.33
+Nodes (6): with, distribution, if-no-files-found, java-version, name, path
 
 ### Community 78 - "Oturum Özeti — 6–10 Kasım 2026"
 Cohesion: 0.40
@@ -353,21 +346,13 @@ Nodes (4): CleanYourTV, Vosk, ZXing (core), Üçüncü Taraf Bildirimleri
 Cohesion: 0.40
 Nodes (4): Bilinen sınırlar, Jülide — LG webOS sürümü, Kurulum (bir kez), Neler çalışır
 
-### Community 81 - "steps"
-Cohesion: 0.25
-Nodes (8): steps, name, run, shell, uses, with, distribution, java-version
-
-### Community 82 - "Durum"
+### Community 82 - "on"
 Cohesion: 0.50
-Nodes (4): Durum, BAGLANIYOR, BOSTA, DINLIYOR
+Nodes (4): on, push, workflow_dispatch, branches
 
 ### Community 84 - "apk.yml"
-Cohesion: 0.20
-Nodes (7): name, on, push, workflow_dispatch, permissions, contents, branches
-
-### Community 86 - "Oturum Özeti — 26/27.10.2026"
-Cohesion: 0.33
-Nodes (5): Açık işler / sonraki adımlar, Cihaz gerçekleri (Toshiba 50UA3D63DT), MİKROFON — kesin teşhis, Oturum Özeti — 26/27.10.2026, Tamamlanan işler
+Cohesion: 0.32
+Nodes (3): name, permissions, contents
 
 ### Community 94 - "davranis.yml"
 Cohesion: 0.33
@@ -378,24 +363,24 @@ Cohesion: 0.28
 Nodes (7): AramaSaglayici, BingRss, ddgAyristir(), DuckDuckGo, enc(), rssAyristir(), Vikipedi
 
 ## Knowledge Gaps
-- **51 isolated node(s):** `YOUTUBE`, `SPOTIFY`, `ABONELIK`, `TARAYICI`, `DIGER` (+46 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 388 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **43 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **54 isolated node(s):** `YOUTUBE`, `TARAYICI`, `DIGER`, `YOUTUBE`, `SPOTIFY` (+49 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 383 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **45 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Araclar` connect `Araclar` to `JSONObject`, `.istemMetni`, `Adb`, `Uzak`, `.telefonuAyarla`, `AsistanServisi`, `.oturumBaslat`, `GorselGezgin.kt`, `.sonucuAc`, `6. Öneri ayrıntıları: yöntem, izin, uyumluluk`, `KanalListesiPenceresi`, `Araclar.kt`, `Bellek`, `HizliYol`, `BaglantiSecici`, `.normal`, `SozlesmeTest`, `.odakBul`, `OynatmaKilidi`, `.normal`, `Baglam`, `.sonucuAc`?**
-  _High betweenness centrality (0.198) - this node is a cross-community bridge._
+- **Why does `Araclar` connect `Araclar` to `GeminiLive`, `.sonucuAc`, `KanalListesiPenceresi`, `JSONObject`, `Araclar.kt`, `HizliYol`, `Bellek`, `.normal`, `Adb`, `Baglam`, `.oturumBaslat`, `AsistanServisi`, `BaglantiSecici`, `.istemMetni`, `.gorevYap`, `OynatmaKilidi`, `.normal`, `.baslat`?**
+  _High betweenness centrality (0.229) - this node is a cross-community bridge._
 - **Are the 12 inferred relationships involving `Araclar` (e.g. with `Çalışma akışı (her değişiklikte)` and `Adb`) actually correct?**
   _`Araclar` has 12 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `YOUTUBE`, `SPOTIFY`, `ABONELIK` to the rest of the system?**
-  _51 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **What connects `YOUTUBE`, `TARAYICI`, `DIGER` to the rest of the system?**
+  _54 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `GeminiLive` be split into smaller, more focused modules?**
-  _Cohesion score 0.09024390243902439 - nodes in this community are weakly interconnected._
-- **Why does `AsistanServisi` connect `AsistanServisi` to `GeminiLive`, `TelefonKoprusu`, `.degerlendir`, `JSONObject`, `Araclar`, `log`, `Adb`, `Uzak`, `.telefonuAyarla`, `Panel`, `.oturumBaslat`, `6. Öneri ayrıntıları: yöntem, izin, uyumluluk`, `MetinKomut`, `.normal`, `Runnable`, `AsistanServisi.kt`, `.odakBul`, `AracKorumasi`, `CihazTepkisi`, `Durum`, `Uyandirma`, `Mikrofon`?**
-  _High betweenness centrality (0.153) - this node is a cross-community bridge._
+  _Cohesion score 0.0547945205479452 - nodes in this community are weakly interconnected._
+- **Why does `AsistanServisi` connect `AsistanServisi` to `GeminiLive`, `TelefonKoprusu`, `.degerlendir`, `Araclar`, `Adb`, `.oturumBaslat`, `Panel`, `.oturumBaslat`, `6. Öneri ayrıntıları: yöntem, izin, uyumluluk`, `AsistanServisi.kt`, `.durum`, `HizliYol`, `.normal`, `AsistanAsistan.kt`, `.gorevYap`, `AracKorumasi`, `CihazTepkisi`, `Uyandirma`, `Mikrofon`?**
+  _High betweenness centrality (0.195) - this node is a cross-community bridge._
 - **Are the 6 inferred relationships involving `AsistanServisi` (e.g. with `AracKorumasi` and `CihazTepkisi`) actually correct?**
   _`AsistanServisi` has 6 INFERRED edges - model-reasoned connections that need verification._
 - **Should `TelefonKoprusu` be split into smaller, more focused modules?**
-  _Cohesion score 0.14285714285714285 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.10752688172043011 - nodes in this community are weakly interconnected._

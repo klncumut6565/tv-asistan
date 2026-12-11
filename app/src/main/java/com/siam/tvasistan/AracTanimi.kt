@@ -26,7 +26,115 @@ object AracTanimi {
         return j
     }
 
+    /**
+     * Modele gösterilen ÜST ARAÇLAR (14 adet). Eskiden 53 araç ve çok uzun talimat vardı, model sık yanlış araç seçiyordu
+     * (11.12.2026). Her üst araç AracYonlendirici ile aşağıdaki eski (iç) araçlara çevrilir; iç araçların ayrıntılı
+     * açıklamaları [eskiBildirimler]'de belge olarak durur.
+     */
     fun bildirimler(): JSONArray = JSONArray()
+        .put(fn("uygulama", "TV uygulamaları. ac: adı verilen uygulamayı açar (TV+ uygulama DEĞİL, tv kaynak_degistir); kapat: uygulamayı kapatır (ad boşsa ekrandaki); listele: kurulu uygulamalar.",
+            listOf(P("islem", "STRING", "ac, kapat, listele", listOf("ac", "kapat", "listele")),
+                P("ad", "STRING", "Uygulama adı, kullanıcının söylediği gibi")), listOf("islem")))
+        .put(fn("icerik", "Film, dizi, şarkı, video AÇ/İZLE/DİNLE/ARA isteklerinin HEPSİ. Hangi uygulamada açılacağını Jülide kendisi seçer: platform söylendiyse o platform; söylenmediyse ŞU AN AÇIK uygulama (YouTube açıksa YouTube'da oynatır, tarayıcı açıksa orada arar); o da yoksa filmi yasal yayında olduğu abonelik/ücretsiz platformda açar, diğer türlerde gerekirse 'soru_sor' döndürür (o zaman hiçbir şey açılmamıştır, kullanıcıya platformu sor ve platform ile tekrar çağır).",
+            listOf(
+                P("sorgu", "STRING", "Aranacak şey, kullanıcının söylediği gibi (kelime ekleme/çıkarma)"),
+                P("platform", "STRING", "YALNIZ kullanıcı açıkça söylediyse: YouTube, Spotify, tarayıcı, Prime Video, TOD... Söylemediyse BOŞ bırak."),
+                P("tur", "STRING", "film, dizi, muzik, video ya da diger", listOf("film", "dizi", "muzik", "video", "diger")),
+                P("sira", "INTEGER", "YouTube'da kaçıncı sonuç açılsın ('ikincisini aç' → 2)"),
+                P("sadece_ara", "BOOLEAN", "true: YouTube'da yalnız arama sonuçlarını göster, video başlatma"),
+                P("fragman", "BOOLEAN", "true: filmin yerine resmî fragmanını aç (kullanıcı isterse ya da onaylarsa)"),
+                P("hemen_cal", "BOOLEAN", "Spotify'da: kullanıcı 'herhangi biri / fark etmez' dediyse true, en iyi eşleşmeyi çalar")
+            ), listOf("sorgu")))
+        .put(fn("gorev", "GENEL GÖREV: bir uygulamada birkaç adım gereken iş (profil seçimi, menüde bir yere girme, ekrandaki bir öğeyi bulup açma). Uygulamayı açar, ekran görüntüsünü yapay zekaya göstererek adım adım ilerler ve sonucu ekranda doğrular. İçerik açmak için ÖNCE icerik kullan; icerik başarısız olduysa (ödeme, giriş, profil sorusu, kullanıcı durdurması dışında) bir kez bununla dene. Abonelik dışı ücretli platformda KULLANMA. Satın al/kirala/abone ol/ödeme/kaldır düğmelerine basmaz. 'profil seçimi gerekiyor' dönerse kullanıcıya sor, hafiza(youtube_profili) ile kaydet, tekrar çağır. Sonuç 'basarili' değilse açtım deme.",
+            listOf(P("hedef", "STRING", "Ulaşılacak sonuç, tek cümle (ör. 'Blade Runner filmini bul ve oynat', 'Ayarlar'da Wi-Fi'ye gir')"),
+                P("uygulama", "STRING", "Açılacak uygulama (ör. 'Prime Video'); uygulama zaten açıksa boş")), listOf("hedef")))
+        .put(fn("ekran", "Ekranla doğrudan işlem. oku: ekrandaki yazılar/düğmeler ve açık uygulama (önce bunu kullan); bak: ekranın görüntüsünü sana gösterir (yalnız oku yetmezse, kota harcar); tikla: yazısı verilen öğeye tıklar; yaz: yazı alanına yazar; tus: kumanda tuşu (yön tuşunda odak bilgisi döner); kaydir: sayfayı kaydırır; numaralari_goster: tıklanabilir öğelere numara koyar (kullanıcı bir yeri işaret ederse ya da tikla bulamazsa); numaraya_tikla.",
+            listOf(
+                P("islem", "STRING", "Ne yapılacak", listOf("oku", "bak", "tikla", "yaz", "tus", "kaydir", "numaralari_goster", "numaraya_tikla")),
+                P("metin", "STRING", "tikla: öğenin ekrandaki yazısı; yaz: yazılacak metin"),
+                P("onayli", "BOOLEAN", "tikla/numaraya_tikla: hassas öğe (satın alma, silme, kurulum, izin) için kullanıcı SESLİ 'evet' dedikten sonra true"),
+                P("gonder", "BOOLEAN", "yaz: true ise yazdıktan sonra Enter"),
+                P("tus", "STRING", "tus: basılacak tuş", listOf("yukari", "asagi", "sol", "sag", "tamam", "geri", "ana_ekran", "son_uygulamalar")),
+                P("tekrar", "INTEGER", "tus: kaç kez (varsayılan 1)"),
+                P("yon", "STRING", "kaydir: yön", listOf("asagi", "yukari", "sol", "sag")),
+                P("miktar", "INTEGER", "kaydir: 1 = biraz, 3 = epey, 5 = çok"),
+                P("numara", "INTEGER", "numaraya_tikla: rozetteki numara"),
+                P("ne_ariyorum", "STRING", "bak: ekranda ne aradığın")
+            ), listOf("islem")))
+        .put(fn("tarayici", "TV tarayıcısı. google_ara: Google sonuç sayfasını açar (yalnız kullanıcı tarayıcıda/ekranda görmek isterse); adres_ac: web adresi açar; sonuclari_listele / sonucu_ac (sira) / sonraki_sonuc / onceki_sonuc / secili_sonucu_ac: açık Google sonuç sayfasında (bu sayfada ekran tikla KULLANMA); sayfada_oynat: açık sayfadaki videoyu/filmi bulup başlatır ve film mi fragman mı reklam mı doğrular; video_oynat: sayfadaki videonun oynat düğmesine basar; tam_ekran; buyut/kucult: sayfayı yakınlaştırır/uzaklaştırır.",
+            listOf(
+                P("islem", "STRING", "Ne yapılacak", listOf("google_ara", "adres_ac", "sonuclari_listele", "sonucu_ac", "sonraki_sonuc", "onceki_sonuc",
+                    "secili_sonucu_ac", "sayfada_oynat", "video_oynat", "tam_ekran", "buyut", "kucult")),
+                P("sorgu", "STRING", "google_ara: aranacak metin, kullanıcının söylediği gibi"),
+                P("url", "STRING", "adres_ac: tam adres"),
+                P("sira", "INTEGER", "sonucu_ac: kaçıncı sonuç (1 = ilk; reklamlar sayılmaz)"),
+                P("ne", "STRING", "sayfada_oynat: oynatılacak içerik (boşsa sayfadaki ana video)"),
+                P("miktar", "INTEGER", "buyut/kucult: 1-3")
+            ), listOf("islem")))
+        .put(fn("imlec", "Ekranda sesle yönetilen İMLEÇ (tarayıcıda link/düğme/video tıklamak için). Mod otomatik seçilir: linkler algılanabiliyorsa EL işareti, değilse FARE oku. islem: goster, gizle, tasi (yon+miktar), git (x,y yüzde), oge (bir yazının üstüne götür), tikla, cift_tikla.",
+            listOf(
+                P("islem", "STRING", "Ne yapılacak", listOf("goster", "gizle", "tasi", "git", "oge", "tikla", "cift_tikla")),
+                P("yon", "STRING", "tasi için yön", listOf("sag", "sol", "yukari", "asagi")),
+                P("miktar", "INTEGER", "tasi için adım (1 = biraz, 3 = orta, 6 = çok)"),
+                P("x", "NUMBER", "git için yatay konum yüzdesi (0 sol, 50 orta, 100 sağ)"),
+                P("y", "NUMBER", "git için dikey konum yüzdesi (0 üst, 50 orta, 100 alt)"),
+                P("metin", "STRING", "oge için ekrandaki yazı (link/düğme adı)"),
+                P("mod", "STRING", "İsteğe bağlı: kullanıcı açıkça isterse fare ya da el", listOf("fare", "el"))
+            ), listOf("islem")))
+        .put(fn("kanal", "Canlı yayın TV kanalları (ATV, Show TV, TRT 1, Kanal D...; TV+ kutusu açıkken kutunun kanalları). ac: kanal adı/numarası açar; sonraki/onceki: kanal değiştirir; kaydet: kanalın numarasını KALICI kaydeder ('4. kanalda Show TV var' → HEMEN kaydet); sil: kaydı siler; listeyi_goster / listeyi_gizle: Jülide'nin kayıtlı kanal listesi; tv_listesi: TV'nin kendi kanal listesi.",
+            listOf(
+                P("islem", "STRING", "Ne yapılacak", listOf("ac", "sonraki", "onceki", "kaydet", "sil", "listeyi_goster", "listeyi_gizle", "tv_listesi")),
+                P("kanal", "STRING", "Kanal adı ya da numarası, kullanıcının söylediği gibi"),
+                P("numara", "INTEGER", "kaydet: kanal numarası"),
+                P("adet", "INTEGER", "sonraki/onceki: kaç kanal (varsayılan 1)")
+            ), listOf("islem")))
+        .put(fn("ses", "TV ses seviyesini değiştirir.",
+            listOf(
+                P("islem", "STRING", "Yapılacak işlem. Kullanıcı 'sesi 17 yap' gibi bir SAYI söylerse 'seviye' kullan (TV'nin gösterdiği kademe); 'yüzde 30' derse 'ayarla'.", listOf("artir", "azalt", "sessiz", "sesi_ac", "ayarla", "seviye")),
+                P("seviye", "INTEGER", "'seviye' için TV ses kademesi; 'ayarla' için 0-100 arası yüzde; artir/azalt için adım sayısı")
+            ), listOf("islem")))
+        .put(fn("medya", "Oynatılan videoyu/müziği kontrol eder.",
+            listOf(P("islem", "STRING", "Medya komutu", listOf("oynat", "duraklat", "oynat_duraklat", "durdur", "ileri_sar", "geri_sar", "sonraki", "onceki"))),
+            listOf("islem")))
+        .put(fn("tv", "Televizyonun kendisi. kaynak_degistir: HDMI girişi, 'TV+' (Turkcell kutusu) ya da 'TV' (anten/uydu); kaynaklari_listele; kapat: TELEVİZYONU kapatır, İKİ ADIMLI (önce onayli=false, kullanıcı SESLİ evet derse onayli=true; sayfa/uygulama kapatmak bu DEĞİL); uyku_kur (dakika) / uyku_iptal / uyku_durum: kapanma zamanlayıcısı; durum: internet, sürüm, bellek, ses; guncelle: Jülide'nin yeni sürümünü kurar; ayarlar: bir ayar sayfası açar.",
+            listOf(
+                P("islem", "STRING", "Ne yapılacak", listOf("kaynak_degistir", "kaynaklari_listele", "kapat", "uyku_kur", "uyku_iptal", "uyku_durum", "durum", "guncelle", "ayarlar")),
+                P("kaynak", "STRING", "kaynak_degistir: 'HDMI 1'...'HDMI 4', 'TV+', 'TV' ya da girişin adı (ör. 'PlayStation')"),
+                P("onayli", "BOOLEAN", "kapat: kullanıcı 'Televizyonu kapatayım mı?' sorusuna SESLİ evet dediyse true; ilk çağrıda false"),
+                P("dakika", "INTEGER", "uyku_kur: kaç dakika sonra (1-${Uyku.EN_COK_DAKIKA}); 'yarım saat' = 30, 'bir saat' = 60"),
+                P("sayfa", "STRING", "ayarlar: açılacak sayfa", Cihaz.SAYFALAR.keys.toList() + "uygulama_bilgisi"),
+                P("uygulama", "STRING", "ayarlar: yalnız sayfa=uygulama_bilgisi için uygulamanın adı")
+            ), listOf("islem")))
+        .put(fn("kutu", "TV+ (Turkcell) kutusu (kutunun ekranı GÖRÜLEMEZ). kisayol_calistir: kayıtlı tuş dizisini uygular ('kutuda YouTube'u aç'); kayit_baslat: kullanıcı tarif ederken tuşları kaydetmeye başla; kaydet: kaydı (ya da verilen tuslar dizisini) adla sakla; sil; listele; giris_ayarla: kutunun bağlı olduğu HDMI girişini kaydeder ('yok' kaldırır).",
+            listOf(
+                P("islem", "STRING", "Ne yapılacak", listOf("kisayol_calistir", "kayit_baslat", "kaydet", "sil", "listele", "giris_ayarla")),
+                P("ad", "STRING", "Kısayol adı, ör. 'YouTube', 'fizy'"),
+                P("tuslar", "STRING", "kaydet: isteğe bağlı 'geri*3, sol*5, yukari*3, sag, tamam' biçiminde dizi"),
+                P("giris", "STRING", "giris_ayarla: 'HDMI 1'...'HDMI 4' ya da 'yok'")
+            ), listOf("islem")))
+        .put(fn("bilgi", "Sesle cevaplanan BİLGİ soruları (tarayıcı açmaz). arastir: genel/güncel her bilgi (maç, skor, haber, kişi, olay, bilim, tarif, ürün, mevzuat), kaynakları okuyup kanıt düzeyiyle kanıt paketi döndürür; doviz: TCMB kuru; hava: şehrin havası ve 3 günlük tahmin; saat: şu anki saat, tarih, gün (ASLA tahmin etme, her soruda çağır).",
+            listOf(
+                P("islem", "STRING", "Ne yapılacak", listOf("arastir", "doviz", "hava", "saat")),
+                P("sorgu", "STRING", "arastir: kullanıcının sorusu doğal haliyle; takip sorusunda önceki konuyu ekle"),
+                P("guncellik", "STRING", "arastir: anlik (canlı/bugün), yakin (son günler), kalici (değişmeyen bilgi)", listOf("anlik", "yakin", "kalici")),
+                P("konu", "STRING", "arastir: konu sınıfı", listOf("genel", "spor", "haber", "ekonomi", "bilim", "saglik", "hukuk", "teknoloji", "urun", "kultur")),
+                P("baglam", "STRING", "arastir: takip sorusuysa önceki konuşmadan kısa bağlam"),
+                P("birim", "STRING", "doviz: istenen birim(ler), ör. 'dolar', 'euro ve sterlin'; boşsa dolar ve euro"),
+                P("sehir", "STRING", "hava: şehir/ilçe; boşsa son kullanılan şehir")
+            ), listOf("islem")))
+        .put(fn("hafiza", "Kalıcı bellek. hatirla: YALNIZ kullanıcı 'bunu hatırla / unutma / kaydet' derse ya da sen sorup EVET derse (kendiliğinden kayıt YOK; şifre, kimlik/kart no, sağlık bilgisi kaydedilmez); unut: kayıt siler ('hepsi' için önce emin misin diye sor); listele: kayıtlı bilgiler; youtube_profili: YouTube 'Kim izliyor?' ekranında seçilecek profili kaydeder (boş ad tercihi siler).",
+            listOf(
+                P("islem", "STRING", "Ne yapılacak", listOf("hatirla", "unut", "listele", "youtube_profili")),
+                P("bilgi", "STRING", "hatirla: kısa, kendi başına anlaşılır cümle"),
+                P("kategori", "STRING", "hatirla: tercih, kisi, cihaz, rutin ya da diger", listOf("tercih", "kisi", "cihaz", "rutin", "diger")),
+                P("aranan", "STRING", "unut: silinecek kaydın içinde geçen kelime(ler) ya da 'hepsi'"),
+                P("ad", "STRING", "youtube_profili: profil adı, ekranda göründüğü gibi")
+            ), listOf("islem")))
+        .put(fn("sohbet", "Sohbetin kendisi. kapat: sohbeti bitirir ve Jülide'yi kapatır (YALNIZ kullanıcı açıkça 'sohbeti kapat', 'Jülide kapan', 'görüşürüz' derse); saka_ac: ŞAKA modu (kullanıcının sözlerini aynen tekrar et); saka_kapat: normal moda dön.",
+            listOf(P("islem", "STRING", "Ne yapılacak", listOf("kapat", "saka_ac", "saka_kapat"))), listOf("islem")))
+
+    /** Eski (iç) araç tanımları: Araclar.calistir bunlarla çalışır. Modele GÖSTERİLMEZ (bkz. [bildirimler]). */
+    fun eskiBildirimler(): JSONArray = JSONArray()
         .put(fn("uygulama_ac", "TV'de kurulu bir uygulamayı adıyla açar (ör. YouTube, Netflix, tarayıcı, Ayarlar).",
             listOf(P("ad", "STRING", "Uygulamanın adı, kullanıcının söylediği gibi")), listOf("ad")))
         .put(fn("uygulama_kapat", "Açık olan bir uygulamayı kapatır. Ad verilmezse şu an ekrandaki uygulamayı kapatır.",

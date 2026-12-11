@@ -288,6 +288,7 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
     private val metinKomut by lazy {
         MetinKomut(anahtar = { ayarlar.geminiAnahtari }, talimat = { araclar.sistemTalimati() },
             calistir = { ad, a -> araclar.calistir(ad, a) },
+            cevir = { ad, a -> araclar.cevir(ad, a) },
             ekran = { araclar.yaziliEkranJpeg() },
             soyle = { m -> telefondanSoyle(m) })
     }
@@ -1278,9 +1279,13 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
         aracSayaci++
         calisanArac.incrementAndGet()
         try {
-            val sonuc = aracCagrisiIc(ad, args)
-            aracKaydet(ad, sonuc)
-            return sonuc
+            // Model az sayıda ÜST araç görür; korumalar, hızlı yol ve söz denetçisi eski (iç) adlarla çalışır
+            val c = araclar.cevir(ad, args)
+            if (c.ad == AracYonlendirici.GECERSIZ) return c.args
+            if (c.ad != ad) Log.i(ETIKET, "TANI araç çevirisi: $ad → ${c.ad} ${c.args}")
+            val sonuc = aracCagrisiIc(c.ad, c.args)
+            aracKaydet(c.ad, sonuc)
+            return AracYonlendirici.sonucuCevir(sonuc)
         } finally {
             calisanArac.decrementAndGet()
         }

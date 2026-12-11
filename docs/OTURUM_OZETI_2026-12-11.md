@@ -73,3 +73,27 @@ Kapsam: 8–11 Aralık. Bilgi soruları, TV kapatma, ajan mimarisi araştırmas�
 - Bekleme: sabit 1/1,8/2,5 sn yerine kısa taban bekleme + ekran DURULANA kadar (art arda iki kare neredeyse aynı, en çok 3 sn).
   Durulmuş kare bir sonraki adımda kullanılır (yeniden çekilmez).
 - Test: `GezginOdakTest`. TV'de doğrulanmadı.
+
+## Araç sayısı azaltıldı (53 → 14 üst araç) ve talimat kısaldı
+
+Sorun: sesli model 53 araç ve ~22 KB talimatla sık yanlış araç seçiyordu (özellikle içerikte akilli_ara / youtube_oynat /
+film_ac / abonelikte_ara / web_ara arasında).
+
+- Modele artık 14 ÜST araç gösterilir (`AracTanimi.bildirimler`): uygulama, icerik, gorev, ekran, tarayici, imlec, kanal,
+  ses, medya, tv, kutu, bilgi, hafiza, sohbet. Çoğunda `islem` alanı ne yapılacağını seçer.
+- `AracYonlendirici` (Android'siz, testli) her üst aracı eski iç araca çevirir; `Araclar.calistir` ve eski adlara bağlı
+  her şey (hızlı yol, tekrar koruması, söz denetçisi, oynatma kilidi, cihaz tepkisi, görev ölçümü) değişmedi.
+  Eski tanımlar `AracTanimi.eskiBildirimler` olarak belge ve sözleşme testi için duruyor.
+- İÇERİK seçimi talimattan KODA taşındı (`icerik`): fragman → film_ac(fragman); platform YouTube → youtube_oynat
+  (sadece_ara → youtube_ara); Spotify → spotify_ara; tarayıcı/Google → akilli_ara(platform=tarayıcı); diğer platform →
+  akilli_ara(platform); platform yoksa YouTube önde → youtube_oynat, tarayıcı önde → akilli_ara, tür film → film_ac,
+  kalan → akilli_ara (belirsizse soru_sor).
+- Çeviri girişte yapılır: `AsistanServisi.aracCagrisi` (sesli yol) ve `MetinKomut` (yazılı yol). Modele dönen sonuçtaki
+  eski araç adları üst araç biçimine çevrilir (`sonucuCevir`), ör. "youtube_oynat'ı sira=2 ile" → "icerik'ı sira=2 ile".
+- Talimat 22 KB'tan ~12,6 KB'a indi; dil, kimlik, üslup, şaka modu, abonelik/ücretli platform, doğrulama, güvenlik,
+  araştırma kanıt kuralı, TV kapatma onayı, kanal/kutu, hızlı yol, sürekli sohbet, devre dışı bırakma, saat kuralları korundu.
+- Artık modelden doğrudan ulaşılamayan iç araçlar: icerik_ara (kullanılmıyordu), abonelikte_ara (akilli_ara içinden
+  çağrılır), ekranda_gorev (gorev_yap aynı işi yapar).
+- Testler: SozlesmeTest (üst araç ↔ yönlendirici ↔ dağıtım, talimattaki islem değerleri, eski ad anılmıyor),
+  AracYonlendiriciTest, FilmYonlendirmeTest ve GezginGenelTest yeni yapıya göre; DavranisTesti modelin üst araç çağrısını
+  uygulamadaki gibi çevirip eski beklenen adlarla karşılaştırır (set değişmedi).
