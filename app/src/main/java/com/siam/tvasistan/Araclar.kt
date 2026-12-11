@@ -511,12 +511,15 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
     private fun primeSecVeOynat(ad: String, gorunenAd: String, ek: String): JSONObject {
         val hedef = "$gorunenAd uygulamasındasın; '$ad' araması yapıldı. HEDEF: '$ad' FİLMİNİ aç ve OYNAT. KURALLAR: " +
             "Ekranda EKRAN KLAVYESİ ya da arama kutusu odaktaysa HARF YAZMA, klavyede tamam'a BASMA: aşağı (gerekirse sağ) tuşuyla " +
-            "klavyeden çık ve arama SONUÇ kartlarının satırına geç. Adı/yılı/afişi '$ad' ile uyuşan FİLM kartını seç " +
+            "klavyeden çık. DİKKAT: arama kutusunun altında/üstünde YALNIZ YAZIDAN oluşan arama ÖNERİSİ satırları olur (ör. '$ad', " +
+            "'$ad 2049'); bunlar KART DEĞİLDİR, tamam'a basmak aramayı yeniler: onları SEÇME, üzerlerinden aşağı geç. " +
+            "Film kartları AFİŞ/RESİM içeren dikdörtgenlerdir; afişli kartların satırına in. Adı/yılı/afişi '$ad' ile uyuşan FİLM kartını seç " +
             "(fragman, 'ekstra', başka film/dizi değil), tamam ile detay sayfasını aç, sonra 'İzle / Oynat / Şimdi izle / Devam et' düğmesine " +
             "tamam bas. 'Kirala / Satın al / Abone ol / Kanal ekle' düğmelerine BASMA (öyle ise olmuyor de). " +
             "Ekran tamamen SİYAHA dönerse korumalı video oynuyor demektir: bitti."
         Log.i("TvAsistan", "TANI prime: '$ad' arandı, görsel gezgin sonucu seçip oynatıyor")
-        val g = gorselGezgin.yurut(hedef, 14)
+        // numarali=false: Prime kartları resim; erişilebilirlik listesinde yalnız yazılı öneriler var, model onları seçiyordu
+        val g = gorselGezgin.yurut(hedef, 14, numarali = false)
         if (gorselGezgin.iptalEdildi) return hata(GorselGezgin.IPTAL_MESAJI)
         // Doğrulama: korumalı video oynarken ekran görüntüsü siyahtır (Prime önde) → görev bitti, geri/yeniden açma kilitlenir
         val siyah = ekranGoruntusu.bitmap(320)?.let { b -> EkranGoruntusu.siyahMi(b).also { b.recycle() } } == true
