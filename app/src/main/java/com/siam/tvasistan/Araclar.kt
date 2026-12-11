@@ -520,11 +520,10 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             "tamam bas. 'Kirala / Satın al / Abone ol / Kanal ekle' düğmelerine BASMA (öyle ise olmuyor de). " +
             "Ekran tamamen SİYAHA dönerse korumalı video oynuyor demektir: bitti."
         Log.i("TvAsistan", "TANI prime: '$ad' arandı, görsel gezgin sonucu seçip oynatıyor")
-        // Klavyeden çıkışı modele bırakma (11.12.2026 fotoğrafı: odak 'ç' harfinde kaldı, model tamam'a basıp 'Sırtıb' yazdı):
-        // klavye solda (en çok 6 sütun + sol menü), sonuçlar sağda → 7 kez SAĞ odağı kesin olarak sonuç kartlarına taşır.
-        // Fazla basışlar sonuç satırının sonunda durur (zararsız); gezgin oradan doğru karta gider.
-        try { adb.tuslar(List(7) { 22 }); SystemClock.sleep(900); Log.i("TvAsistan", "TANI prime: klavyeden çıkmak için 7×SAĞ gönderildi") }
-        catch (e: Exception) { Log.w("TvAsistan", "TANI prime: SAĞ tuşları gönderilemedi: ${e.message}") }
+        // Klavyeden çıkışı modele bırakma (11.12.2026 fotoğrafı: odak 'ç' harfinde kaldı, model tamam'a basıp 'Sırtıb' yazdı).
+        // Eskiden körlemesine 7×SAĞ basılıyordu; fazla basış odağı sonuç ızgarasında yanlış karta taşıyabiliyordu. Şimdi SAĞ tek tek
+        // basılır ve her basıştan sonra odak (önce/sonra kare farkı) ölçülür: odak klavyeden (sol) çıkınca durulur.
+        try { klavyedenSagaCik() } catch (e: Exception) { Log.w("TvAsistan", "TANI prime: SAĞ tuşları gönderilemedi: ${e.message}") }
         // numarali=false: Prime kartları resim; erişilebilirlik listesinde yalnız yazılı öneriler var, model onları seçiyordu
         val g = gorselGezgin.yurut(hedef, 14, numarali = false)
         if (gorselGezgin.iptalEdildi) return hata(GorselGezgin.IPTAL_MESAJI)
@@ -535,6 +534,34 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         return if (g.basarili) tamam("'$ad' $gorunenAd'da açıldı (ekranda doğrulandı: ${g.mesaj.take(160)}).")
         else hata("$gorunenAd'da '$ad' seçilip OYNATILAMADI: ${g.mesaj.take(200)}. Kullanıcıya açtım DEME; ne olduğunu kısaca söyle. " +
             "Sonuçlar ekrandaysa kullanıcı kumandayla seçebilir.$ek")
+    }
+
+    /**
+     * Ekran klavyesinden SAĞ ile çıkar: en çok 7 kez, TEK TEK basar; her basıştan sonra odak ölçülür. Odak ekranın sol
+     * yarısından çıkınca (klavye solda, kartlar sağda), görünür değişiklik olmayınca ya da sayfa değişince durur.
+     * Ekran görüntüsü alınamazsa eski davranışa (7×SAĞ) döner.
+     */
+    private fun klavyedenSagaCik() {
+        var once = ekranGoruntusu.bitmap(640) ?: run {
+            adb.tuslar(List(7) { 22 }); SystemClock.sleep(900)
+            Log.i("TvAsistan", "TANI prime: ekran görüntüsü yok, 7×SAĞ gönderildi"); return
+        }
+        var basilan = 0; var neden = "sınır"
+        try {
+            while (basilan < 7) {
+                adb.tuslar(listOf(22)); basilan++
+                SystemClock.sleep(350)
+                val sonra = ekranGoruntusu.bitmap(640) ?: break
+                val g = GorselGezgin.IZGARA_G; val y = GorselGezgin.IZGARA_Y
+                val r = OdakBulucu.bul(EkranGoruntusu.parlaklikIzgarasi(once, g, y), EkranGoruntusu.parlaklikIzgarasi(sonra, g, y), g, y)
+                once.recycle(); once = sonra
+                val k = r.kutu
+                if (r.durum == OdakBulucu.Durum.DEGISMEDI) { neden = "değişmedi"; break }
+                if (r.durum == OdakBulucu.Durum.SAYFA_DEGISTI) { neden = "sayfa değişti"; break }
+                if (r.durum == OdakBulucu.Durum.BULUNDU && k != null && (k.x0 + k.x1) / 2 > g * 45 / 100) { neden = "odak sağda"; break }
+            }
+        } finally { once.recycle() }
+        Log.i("TvAsistan", "TANI prime: klavyeden çıkış $basilan×SAĞ ($neden)")
     }
 
     /**

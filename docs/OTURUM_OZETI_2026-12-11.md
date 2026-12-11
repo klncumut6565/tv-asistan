@@ -61,3 +61,15 @@ Kapsam: 8–11 Aralık. Bilgi soruları, TV kapatma, ajan mimarisi araştırmas�
 - Güvenlik: ekrandaki yazılar (gözlem, öğe adları) saklanmaz; yalnız eylem türleri ve kullanıcının hedef cümlesi (80 karakter).
 - Prime ve YouTube özel yolları notlu çalışmaz, değişmedi. Test: `UygulamaNotlariTest`.
 - TV'de doğrulanmadı.
+
+## Görsel gezgin düzeltmeleri (odak, basış, bekleme)
+
+- Odak: her yön tuşundan sonra önceki ve sonraki kare OdakBulucu ile karşılaştırılır; bulunan odak görüntüye YEŞİL çerçeveyle
+  çizilir ve istemde "ODAK (yerel ölçüm)" satırı olarak verilir. Tuş görünür değişiklik yapmadıysa bu da söylenir. Hakem
+  çerçevesiz görüntüye bakar. Log: `TANI gezgin odak`.
+- Basış: modelin tek adımda yön tuşu tekrarı en çok 3 (eskiden 8); hedef uzaksa 3 basıp yeniden bakar.
+- Prime klavyeden çıkış: körlemesine 7×SAĞ yerine SAĞ tek tek (en çok 7), her basıştan sonra odak ölçülür; odak ekranın sol
+  yarısından çıkınca, değişiklik olmayınca ya da sayfa değişince durur. Log: `TANI prime: klavyeden çıkış`.
+- Bekleme: sabit 1/1,8/2,5 sn yerine kısa taban bekleme + ekran DURULANA kadar (art arda iki kare neredeyse aynı, en çok 3 sn).
+  Durulmuş kare bir sonraki adımda kullanılır (yeniden çekilmez).
+- Test: `GezginOdakTest`. TV'de doğrulanmadı.
