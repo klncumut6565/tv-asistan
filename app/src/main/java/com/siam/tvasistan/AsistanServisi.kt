@@ -730,7 +730,13 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
 
         kapsam.launch {
             try {
-                val y = withContext(Dispatchers.IO) { Uzak.getir(ayarlar) }
+                // AÇILIŞ: kayıtlı uzak ayar varsa ağı BEKLEMEDEN onunla bağlan, güncel ayar arka planda alınır (sonraki
+                // oturumda geçerli olur). Kayıt yoksa (ilk kurulum) eskisi gibi ağdan beklenir.
+                val tBas = SystemClock.elapsedRealtime()
+                val kayitliAyar = Uzak.kayitli(ayarlar)
+                val y = kayitliAyar?.also { kapsam.launch(Dispatchers.IO) { runCatching { Uzak.getir(ayarlar) } } }
+                    ?: withContext(Dispatchers.IO) { Uzak.getir(ayarlar) }
+                val tAyar = SystemClock.elapsedRealtime()
                 uyari = y
                 bostaZamanAsimiMs = y.bostaSn * 1000L
                 surekliSohbet = y.surekliSohbet
@@ -741,6 +747,7 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
                 val l = GeminiLive(this@AsistanServisi)
                 live = l
                 withContext(Dispatchers.IO) { l.baglan(ayarlar.geminiAnahtari, y, talimat, araclar.bildirimler()) }
+                val tBag = SystemClock.elapsedRealtime()
                 when (l.geriDonus) {
                     "duygu" -> {
                         // Duygu uyumu bu modelde reddedildi; seçilen ses KORUNDU
@@ -828,6 +835,8 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
                 }
                 durum = Durum.DINLIYOR
                 sonEtkinlik = SystemClock.elapsedRealtime()
+                Log.i(ETIKET, "TANI açılış: ayar=${tAyar - tBas} ms (${if (kayitliAyar != null) "kayıtlı" else "ağdan"}) " +
+                    "bağlantı=${tBag - tAyar} ms mikrofon=${sonEtkinlik - tBag} ms toplam=${sonEtkinlik - tBas} ms model=${l.modelEtiketi}")
                 panel.durum("Jülide dinliyor…")
                 // Oturumu telefondan gelen konuşma açtıysa, bağlanırken biriken sesi şimdi ilet.
                 val bekleyen = synchronized(telefonTampon) { telefonTampon.toList().also { telefonTampon.clear() } }

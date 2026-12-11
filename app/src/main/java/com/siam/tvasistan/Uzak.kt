@@ -91,6 +91,9 @@ object Uzak {
     )
 
     /** Ağdan (ETag ile) dener; olmazsa son kayıtlı kopyayı, o da yoksa yerleşik varsayılanı döndürür. */
+    /** Kayıtlı (son başarıyla alınmış) uzak ayar; yoksa null. AĞ BEKLEMEZ (açılışta 0,2–6 sn kazandırır). */
+    fun kayitli(a: Ayarlar): Yapilandirma? = a.uzakAyar?.let { cozumle(it) }?.let { tercihUygula(it, a.sesTercihi, a.duyguTercihi) }
+
     fun getir(a: Ayarlar): Yapilandirma {
         try {
             val b = Request.Builder().url(ADRES)
