@@ -510,14 +510,19 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
      */
     private fun primeSecVeOynat(ad: String, gorunenAd: String, ek: String): JSONObject {
         val hedef = "$gorunenAd uygulamasındasın; '$ad' araması yapıldı. HEDEF: '$ad' FİLMİNİ aç ve OYNAT. KURALLAR: " +
-            "Ekranda EKRAN KLAVYESİ ya da arama kutusu odaktaysa HARF YAZMA, klavyede tamam'a BASMA: aşağı (gerekirse sağ) tuşuyla " +
-            "klavyeden çık. DİKKAT: arama kutusunun altında/üstünde YALNIZ YAZIDAN oluşan arama ÖNERİSİ satırları olur (ör. '$ad', " +
+            "Prime arama ekranı: ekran KLAVYESİ SOLDA, sonuç kartları SAĞDA ızgara halinde. Odak klavyedeyse (harf çerçeveli) " +
+            "SAĞ tuşuyla çık (aşağı tuşu klavyenin içinde kalır); klavyedeyken tamam'a ASLA basma (harf yazar, aramayı bozar). DİKKAT: arama kutusunun altında/üstünde YALNIZ YAZIDAN oluşan arama ÖNERİSİ satırları olur (ör. '$ad', " +
             "'$ad 2049'); bunlar KART DEĞİLDİR, tamam'a basmak aramayı yeniler: onları SEÇME, üzerlerinden aşağı geç. " +
             "Film kartları AFİŞ/RESİM içeren dikdörtgenlerdir; afişli kartların satırına in. Adı/yılı/afişi '$ad' ile uyuşan FİLM kartını seç " +
             "(fragman, 'ekstra', başka film/dizi değil), tamam ile detay sayfasını aç, sonra 'İzle / Oynat / Şimdi izle / Devam et' düğmesine " +
             "tamam bas. 'Kirala / Satın al / Abone ol / Kanal ekle' düğmelerine BASMA (öyle ise olmuyor de). " +
             "Ekran tamamen SİYAHA dönerse korumalı video oynuyor demektir: bitti."
         Log.i("TvAsistan", "TANI prime: '$ad' arandı, görsel gezgin sonucu seçip oynatıyor")
+        // Klavyeden çıkışı modele bırakma (11.12.2026 fotoğrafı: odak 'ç' harfinde kaldı, model tamam'a basıp 'Sırtıb' yazdı):
+        // klavye solda (en çok 6 sütun + sol menü), sonuçlar sağda → 7 kez SAĞ odağı kesin olarak sonuç kartlarına taşır.
+        // Fazla basışlar sonuç satırının sonunda durur (zararsız); gezgin oradan doğru karta gider.
+        try { adb.tuslar(List(7) { 22 }); SystemClock.sleep(900); Log.i("TvAsistan", "TANI prime: klavyeden çıkmak için 7×SAĞ gönderildi") }
+        catch (e: Exception) { Log.w("TvAsistan", "TANI prime: SAĞ tuşları gönderilemedi: ${e.message}") }
         // numarali=false: Prime kartları resim; erişilebilirlik listesinde yalnız yazılı öneriler var, model onları seçiyordu
         val g = gorselGezgin.yurut(hedef, 14, numarali = false)
         if (gorselGezgin.iptalEdildi) return hata(GorselGezgin.IPTAL_MESAJI)

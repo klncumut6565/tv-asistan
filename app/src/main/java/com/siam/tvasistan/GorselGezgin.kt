@@ -65,6 +65,8 @@ Kurallar:
 - TV uygulamalarında (YouTube, Prime Video, TOD, Netflix, menüler) gezinme YÖN TUŞLARI ve "tamam" iledir. Önce hangi öğenin
   ODAKTA olduğunu bul (genelde beyaz/renkli çerçeve, büyümüş, parlak ya da vurgulu öğe). Odaktan hedefe kaç adım ve hangi
   yönde gidileceğini hesapla; tus eylemiyle "tekrar" sayısını ver. Odak hedefin ÜZERİNDEYKEN "tamam" bas.
+- Ekranda yarı saydam MOR halka/küre ve altta "TELEFON: …" / "İşlem: …" gibi mor şeritli yazı Jülide'nin KENDİ göstergesidir:
+  uygulamanın parçası değildir, YOK SAY (arkasındaki kartlara bak).
 - Web sayfalarında (tarayıcı) bağlantıya/düğmeye doğrudan "tikla" ile tıklanabilir: nokta_yx = [y, x], 0-1000 arası
   normalleştirilmiş koordinat (sol üst [0,0], sağ alt [1000,1000]); öğenin TAM ORTASINI ver.
 - İstemde "NUMARALI ÖĞELER" listesi varsa ve hedef öğe (görüntüyle de uyuşarak) listede AÇIKÇA varsa eylem="tikla" ve
