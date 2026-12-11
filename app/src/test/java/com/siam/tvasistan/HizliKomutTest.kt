@@ -63,3 +63,21 @@ class HizliKomutTest {
         )) assertNull(m, k(m))
     }
 }
+
+/** "Maç sonuçlarını aç": beIN canlı skor sayfası hızlı yoldan; sorular ve tek başına "sonuçları göster" buraya gelmez. */
+class MacSonuclariHizliYolTest {
+    private val url = "url_ac url=${HizliKomut.CANLI_SKOR_ADRESI}"
+    private fun k(m: String) = HizliKomut.coz(m)?.let { c -> c.arac + " " + c.args.keys().asSequence().sorted().joinToString(",") { "$it=${c.args.get(it)}" } }
+
+    @Test fun acmasiGerekenler() {
+        listOf("Maç sonuçlarını aç", "Bugünkü maç sonuçlarını göster", "Bugün oynanan maç sonuçlarını aç",
+            "Canlı skoru aç", "Skorları göster", "Jülide canlı skor sayfasını açar mısın", "Futbol sonuçlarını getir")
+            .forEach { assertEquals(it, url, k(it)) }
+    }
+
+    @Test fun acmamasiGerekenler() {
+        listOf("Bugün hangi maçlar var", "Maçı aç", "Sonuçları göster", "Maç sonuçlarını anlat",
+            "Amed maçı kaç kaç", "YouTube'da maç özetini aç", "Maç sonuçlarını söyle")
+            .forEach { assertEquals(it, false, k(it) == url) }
+    }
+}

@@ -77,6 +77,17 @@ object HizliKomut {
         return a.isNotEmpty() && KANALLAR.keys.any { KanalHafizasi.anahtar(it) == a }
     }
 
+    /** "Maç sonuçlarını aç / canlı skoru göster": beIN canlı skor sayfası TV tarayıcısında, Gemini beklenmeden. */
+    const val CANLI_SKOR_ADRESI = "https://beinsports.com.tr/canli-skor"
+
+    // "sonuç" tek başına YETMEZ (tarayıcıda "sonuçları göster" Google sonuçlarını listeler): önünde maç/futbol/lig olmalı
+    // ya da doğrudan "skor" geçmeli. Fiil zorunlu (aç/göster/getir): "hangi maçlar var", "kaç kaç" soruları buraya GELMEZ.
+    private val MAC_SONUCLARI = Regex(
+        "^((bugun(ku(n)?)?|bu (gece|aksam)(ki)?|guncel|son) )?((oynanan|oynayan|biten) )?" +
+            "(((mac|maclar|maclarin|futbol|lig|super lig) (sonuc(u|unu|lar|lari|larini)?))|((canli )?skor(u|lar|lari|larini)?))" +
+            "( (sayfasini|sayfasi|ekranini|tablosunu|listesini))? ($AC|goster|gosterir|gostersene|getir)$"
+    )
+
     private val KANAL_LISTESI = Regex("^(kayitli |ogrendigin )?kanal(lar|lari|larin)?( listesi| listesini| listeni| listeyi)? (goster|gosterir|gostersene|ac|listele|getir)$")
 
     /** Sözün normalleştirilmiş, hitap ve nezaket ekleri atılmış hali. Testlerde de kullanılır. */
@@ -96,6 +107,7 @@ object HizliKomut {
         val n = sadelestir(metin)
         if (n.isEmpty() || n.length > 40) return null
         if (KANAL_LISTESI.matches(n)) return Komut("kanal_listesi", JSONObject().put("islem", "goster"))
+        if (MAC_SONUCLARI.matches(n)) return Komut("url_ac", JSONObject().put("url", CANLI_SKOR_ADRESI))
 
         HDMI.find(n)?.let { m ->
             val no = m.groupValues[1].let { SAYI[it] ?: it }
