@@ -1864,10 +1864,28 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         "ses_artir" -> !ses("artir", 1).has("hata")
         "ses_azalt" -> !ses("azalt", 1).has("hata")
         "sessiz" -> !ses("sessiz", null).has("hata")
-        "kanal_yukari" -> !kanalDegistir("sonraki", 1).has("hata")
-        "kanal_asagi" -> !kanalDegistir("onceki", 1).has("hata")
+        "kanal_yukari" -> kanalTusu(Adb.KANAL_YUKARI, "sonraki")
+        "kanal_asagi" -> kanalTusu(Adb.KANAL_ASAGI, "onceki")
         "menu" -> try { adb.tuslar(listOf(82)); true } catch (e: Exception) { Log.w("TvAsistan", "Menü tuşu: ${e.message}"); false } // KEYCODE_MENU
         else -> t in setOf("yukari", "asagi", "sol", "sag", "tamam", "geri", "ana_ekran") && tekBas(t)
+    }
+
+    /**
+     * Telefon kumandasındaki P+/P−: fiziksel kumanda gibi KANAL tuşu HEMEN gönderilir. Canlı TV'yi önce açıp beklemek
+     * (kanalDegistir → canliTvHazirla, 1,5–7,5 sn) yapılmaz; ön plan bilgisi eskiyse her basışta gereksiz bekleme oluyor,
+     * telefon 4 sn'de "yapılamadı" deyip kanal sonra değişiyordu. ADB tuşu gönderilemezse eski yola (kanalDegistir) düşer.
+     * Sesli "sonraki kanal" (kanal_degistir aracı) değişmedi.
+     */
+    private fun kanalTusu(kod: Int, yon: String): Boolean {
+        val bas = SystemClock.elapsedRealtime()
+        return try {
+            adb.tuslar(listOf(kod))
+            Log.i("TvAsistan", "TANI kumanda kanal: tuş $kod gönderildi ${SystemClock.elapsedRealtime() - bas} ms (önde: ${s.aktifPaket})")
+            true
+        } catch (e: Exception) {
+            Log.w("TvAsistan", "TANI kumanda kanal: tuş $kod gönderilemedi (${e.message}), eski yol")
+            !kanalDegistir(yon, 1).has("hata")
+        }
     }
 
     private fun tekBas(t: String): Boolean {
