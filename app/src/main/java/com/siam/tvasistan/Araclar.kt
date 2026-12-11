@@ -150,7 +150,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
     // ---------------------------------------------------------------- çalıştırıcı
 
     /** Görsel gezgini kullanan çok adımlı görevler ("dur" ile iptal edilebilir). */
-    private val GEZGIN_GOREVLERI = setOf("ekranda_gorev", "youtube_oynat", "film_ac", "sayfada_oynat", "arama_sonucu")
+    private val GEZGIN_GOREVLERI = setOf("ekranda_gorev", "youtube_oynat", "film_ac", "sayfada_oynat", "arama_sonucu", "abonelikte_ara", "akilli_ara")
 
     /** Eylemden sonra TV'nin gösterdiği bildirim/uyarı yazılarını sonuca ekler (kısa araçlarda tepki için ≤0,7 sn bekler). */
     private fun cihazTepkisiEkle(ad: String, bas: Long, r: JSONObject) {
@@ -503,10 +503,31 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
      * (2) uygulamayı aç → ADB ARA tuşu → ADB ile yaz → ENTER. Prime ekranı erişilebilirlikte okunamadığı için
      * sonuç burada DOĞRULANAMAZ: Gemini ekrana_bak ile bakmadan "açtım/aradım" demez.
      */
+    /**
+     * Prime arama sonuçlarından doğru filmi SEÇİP OYNATIR (11.12.2026: model sonuçları tek tek tuşla gezerken odak ekran
+     * klavyesinde kalıyor, her "tamam" arama kutusuna rastgele harf yazıp döngüye giriyordu). Görsel gezgin ekrana bakarak
+     * klavyeden çıkar, doğru kartı seçer, İzle'ye basar; korumalı video oynayınca ekran siyaha döner → görev bitti.
+     */
+    private fun primeSecVeOynat(ad: String, gorunenAd: String, ek: String): JSONObject {
+        val hedef = "$gorunenAd uygulamasındasın; '$ad' araması yapıldı. HEDEF: '$ad' FİLMİNİ aç ve OYNAT. KURALLAR: " +
+            "Ekranda EKRAN KLAVYESİ ya da arama kutusu odaktaysa HARF YAZMA, klavyede tamam'a BASMA: aşağı (gerekirse sağ) tuşuyla " +
+            "klavyeden çık ve arama SONUÇ kartlarının satırına geç. Adı/yılı/afişi '$ad' ile uyuşan FİLM kartını seç " +
+            "(fragman, 'ekstra', başka film/dizi değil), tamam ile detay sayfasını aç, sonra 'İzle / Oynat / Şimdi izle / Devam et' düğmesine " +
+            "tamam bas. 'Kirala / Satın al / Abone ol / Kanal ekle' düğmelerine BASMA (öyle ise olmuyor de). " +
+            "Ekran tamamen SİYAHA dönerse korumalı video oynuyor demektir: bitti."
+        Log.i("TvAsistan", "TANI prime: '$ad' arandı, görsel gezgin sonucu seçip oynatıyor")
+        val g = gorselGezgin.yurut(hedef, 14)
+        if (gorselGezgin.iptalEdildi) return hata(GorselGezgin.IPTAL_MESAJI)
+        // Doğrulama: korumalı video oynarken ekran görüntüsü siyahtır (Prime önde) → görev bitti, geri/yeniden açma kilitlenir
+        val siyah = ekranGoruntusu.bitmap(320)?.let { b -> EkranGoruntusu.siyahMi(b).also { b.recycle() } } == true
+        if (siyah) korumaliOynatmaMesaji()?.let { return tamam("DOĞRULANDI: '$ad' $gorunenAd'da açıldı. $it") }
+        Log.i("TvAsistan", "TANI prime: gezgin=${g.basarili} siyah=$siyah — ${g.mesaj.take(120)}")
+        return if (g.basarili) tamam("'$ad' $gorunenAd'da açıldı (ekranda doğrulandı: ${g.mesaj.take(160)}).")
+        else hata("$gorunenAd'da '$ad' seçilip OYNATILAMADI: ${g.mesaj.take(200)}. Kullanıcıya açtım DEME; ne olduğunu kısaca söyle. " +
+            "Sonuçlar ekrandaysa kullanıcı kumandayla seçebilir.$ek")
+    }
+
     private fun primeAra(paket: String, gorunenAd: String, ad: String, ek: String): JSONObject {
-        val bak = " SONUÇ DOĞRULANMADI: kullanıcıya henüz 'aradım/açtım' DEME. Hemen ekrana_bak ile ekranda '$ad' sonuçları var mı bak; " +
-            "varsa doğru başlığa tus ile gidip tamam'a bas, sonra Oynat/İzle'yi seç. Oynat'tan sonra ekrana_bak 'VİDEO OYNUYOR' derse GÖREV BİTTİ: " +
-            "geri çıkma, tekrar arama. Yoksa kullanıcıya 'Prime'da arayamadım' de.$ek"
         val q = enc(ad)
         // 1) Derin bağlantılar
         val baglantilar = listOf(
@@ -518,7 +539,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             val i = Intent(Intent.ACTION_VIEW, Uri.parse(u)).setPackage(paket)
             if (s.packageManager.queryIntentActivities(i, 0).isNotEmpty() && baslat(i)) {
                 SystemClock.sleep(3500)
-                return tamam("$gorunenAd arama bağlantısı ile '$ad' için açıldı.$bak")
+                return primeSecVeOynat(ad, gorunenAd, ek)
             }
         }
         // 2) Uygulamayı aç → ARA tuşu → yaz
@@ -538,7 +559,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
                 adb.tuslar(listOf(66)) // ENTER
             }
             SystemClock.sleep(2500)
-            return tamam("$gorunenAd içinde ARA tuşuna basılıp '$ad' yazıldı.$bak")
+            return primeSecVeOynat(ad, gorunenAd, ek)
         } catch (e: Adb.Hata) {
             return hata("$gorunenAd açık ama arama yazılamadı: ${e.message} ekrana_bak ile ekranı gör; sol tuşla menüyü açıp büyüteç (Ara) simgesine tus ile gidip tamam'a bas, sonra harfleri ekran klavyesinden seç.")
         } catch (e: IllegalArgumentException) {

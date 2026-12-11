@@ -73,7 +73,7 @@ object AracTanimi {
                 P("sorgu", "STRING", "Şarkı, sanatçı ya da ikisi, ör. 'Ahmet Kaya' ya da 'Ahmet Kaya Kendine İyi Bak'"),
                 P("hemen_cal", "BOOLEAN", "true: listeyi göstermeden en iyi eşleşmeyi çal (kullanıcı belirli şarkı istemediyse ve 'herhangi biri' dediyse)")
             ), listOf("sorgu")))
-        .put(fn("abonelikte_ara", "Filmi/diziyi kullanıcının ABONE olduğu uygulamada arar: uygulamayı açar, arama kutusuna adı yazar. Sonra ekrani_oku ile sonucu bulup tikla, ardından Oynat/İzle'ye tikla.",
+        .put(fn("abonelikte_ara", "Filmi/diziyi kullanıcının ABONE olduğu uygulamada arar: uygulamayı açar, arama kutusuna adı yazar. Prime Video'da doğru sonucu ekrana bakarak KENDİSİ seçip oynatır ve doğrular (sonra tus/ekrana_bak ile tekrar arama YAPMA). Diğer uygulamalarda sonra ekrani_oku ile sonucu bulup tikla, ardından Oynat/İzle'ye tikla.",
             listOf(
                 P("ad", "STRING", "Film veya dizi adı"),
                 P("uygulama", "STRING", "Abonelik uygulaması (boşsa ilk abonelik)")
