@@ -357,12 +357,25 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
                 }
             }
             ana.postDelayed(nabiz, 15_000)
-            val s = try {
+            var s = try {
                 metinKomut.yurut(m) { ara -> sonAra.set(ara); yanit(ara, false); panel.durum(ara.take(40)) }
             } catch (e: Exception) { MetinKomut.Sonuc("Hata: ${e.message}", emptyList(), hata = true) }
-            finally { ana.removeCallbacks(nabiz) }
             // "Açtım" yalnız gerçekten açıldıysa: söz denetçisi tutarsızlık bulursa uyarı ekle ve başarı sayma
-            val ihlal = try { SozDenetcisi.degerlendir(s.mesaj, s.araclar) } catch (_: Exception) { null }
+            var ihlal = try { SozDenetcisi.degerlendir(s.mesaj, s.araclar) } catch (_: Exception) { null }
+            // Sesli yoldaki gibi BİR düzeltme turu: model "seçiyorum" deyip araç çağırmadıysa ya da denemeden "erişemedim" dediyse
+            // düzeltme mesajıyla bir kez daha çalıştırılır (geçmiş korunur; hızlı yol atlanır). (11.12.2026: "İbrahim profilini seçiyorum")
+            ihlal?.let { i ->
+                Log.w(ETIKET, "TANI söz denetimi (yazılı): iddia='${i.iddia}' neden='${i.neden}' → düzeltme turu")
+                yanit("Denetim: \"${i.iddia}\" doğrulanmadı, yeniden deneniyor…", false)
+                val ikinci = try {
+                    metinKomut.yurut(SozDenetcisi.duzeltmeMesaji(i), hizliYol = false) { ara -> sonAra.set(ara); yanit(ara, false); panel.durum(ara.take(40)) }
+                } catch (e: Exception) { null }
+                if (ikinci != null) {
+                    s = MetinKomut.Sonuc(ikinci.mesaj, s.araclar + ikinci.araclar)
+                    ihlal = try { SozDenetcisi.degerlendir(ikinci.mesaj, ikinci.araclar) } catch (_: Exception) { null }
+                }
+            }
+            ana.removeCallbacks(nabiz)
             Log.i(ETIKET, GorevOlcumu.satir("yazi", SystemClock.elapsedRealtime() - baslangic, null, metinKomut.sonModelTuru,
                 s.araclar, s.mesaj.startsWith("✓ "), ihlal))
             Log.i(ETIKET, "Yazılı komut sonucu: basari=${s.basari} ihlal=${ihlal != null} araclar=${s.araclar.map { it.ad + ":" + it.basarili }}")

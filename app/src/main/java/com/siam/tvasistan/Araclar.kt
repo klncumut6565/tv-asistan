@@ -535,6 +535,30 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             "Sonuçlar ekrandaysa kullanıcı kumandayla seçebilir.$ek")
     }
 
+    /**
+     * Prime açılışında "Kim izliyor?" ekranı çıkarsa arama yazısı boşa gidiyordu (11.12.2026). Profil ekranı varsa YouTube ile
+     * aynı kuralla seçilir (kayıtlı tercih ya da TEK kişisel profil; birden çoksa rastgele seçilmez, sorulur). Sorun yoksa null,
+     * kullanıcıya sorulacak/seçilemedi ise modele dönülecek hata metni.
+     */
+    private var primeProfilSecildi = false
+
+    private fun primeProfilGec(gorunenAd: String): String? {
+        primeProfilSecildi = false
+        val profiller = gorselGezgin.profilEkrani(gorunenAd) ?: return null
+        val k = com.siam.tvasistan.arastirma.YouTubeSecici.profilKarari(profiller, ayar.youtubeProfili)
+        Log.i("TvAsistan", "TANI prime profil: görünen=$profiller tercih=${ayar.youtubeProfili.ifBlank { "-" }} seçilecek=${k.ad ?: "-"}")
+        val ad = k.ad ?: return "$gorunenAd 'Kim izliyor?' profil ekranında" +
+            (if (k.sorulacak.isNotEmpty()) "; profiller: ${k.sorulacak.joinToString()}." else "; profil adları okunamadı.") +
+            " Rastgele profil SEÇME: kullanıcıya hangisi olduğunu sor, cevabı youtube_profili(ad) ile kaydet (Prime için de kullanılır), " +
+            "sonra aynı aramayı tekrar çağır.$ACILMADI"
+        val g = gorselGezgin.yurut("$gorunenAd 'Kim izliyor?' ekranındasın: '$ad' profilini seç (odağı yön tuşlarıyla '$ad' üzerine getir, tamam). " +
+            "Başka profile, Çocuklar'a ya da Profil ekle'ye BASMA. Profil seçilip ana sayfa gelince bitti.", 6, numarali = false)
+        if (!g.basarili) return "$gorunenAd profil ekranında '$ad' seçilemedi: ${g.mesaj.take(120)}$ACILMADI"
+        primeProfilSecildi = true
+        SystemClock.sleep(3000)
+        return null
+    }
+
     private fun primeAra(paket: String, gorunenAd: String, ad: String, ek: String): JSONObject {
         val q = enc(ad)
         // 1) Derin bağlantılar
@@ -547,6 +571,8 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             val i = Intent(Intent.ACTION_VIEW, Uri.parse(u)).setPackage(paket)
             if (s.packageManager.queryIntentActivities(i, 0).isNotEmpty() && baslat(i)) {
                 SystemClock.sleep(3500)
+                primeProfilGec(gorunenAd)?.let { return hata(it) }
+                if (primeProfilSecildi) { baslat(i); SystemClock.sleep(3000) }   // profil ekranı aramayı yuttu: bağlantı yeniden
                 return primeSecVeOynat(ad, gorunenAd, ek)
             }
         }
@@ -556,6 +582,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             var b = 0
             while (s.aktifPaket != paket && b < 30) { SystemClock.sleep(200); b++ }
             SystemClock.sleep(4000) // Prime ana sayfası geç yüklenir
+            primeProfilGec(gorunenAd)?.let { return hata(it) }
         }
         try {
             adb.tuslar(listOf(84)) // KEYCODE_SEARCH: Prime arama sayfasını açar

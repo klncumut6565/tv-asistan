@@ -83,13 +83,14 @@ class MetinKomut(
         private set
 
     @Synchronized
-    fun yurut(metin: String, ara: (String) -> Unit): Sonuc {
+    /** [hizliYol] = false: yerel hızlı yol atlanır (söz denetçisi düzeltme turunda mesajdaki kelimeler TV komutu sanılmasın). */
+    fun yurut(metin: String, hizliYol: Boolean = true, ara: (String) -> Unit): Sonuc {
         sonModelTuru = 0
         val kayitlar = mutableListOf<SozDenetcisi.AracKaydi>()
         koruma.sifirla()
         // 1) Yerel hızlı yol: modeli beklemeden
         var hizliNot = ""
-        HizliKomut.coz(metin)?.let { k ->
+        (if (hizliYol) HizliKomut.coz(metin) else null)?.let { k ->
             val r = try { calistir(k.arac, k.args) } catch (e: Exception) { JSONObject().put("hata", e.message ?: "hata") }
             val hata = r.optString("hata").takeIf { it.isNotEmpty() }
             kayitlar += SozDenetcisi.AracKaydi(k.arac, hata == null, hata)
