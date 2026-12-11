@@ -23,6 +23,18 @@ class Ayarlar(ctx: Context) {
             e.apply()
         }
 
+    /**
+     * API-Football anahtarı (canlı skor). Yalnız Keystore ile ŞİFRELİ saklanır (Gemini'deki düz metin yedeği YOK);
+     * repoda/APK'da yok, telefondan şifreli karekod kurulumuyla gelir. Boş = canlı skor kapalı.
+     */
+    var futbolAnahtari: String
+        get() = p.getString("futbol_sifreli", null)?.let { Kasa.coz(it) }.orEmpty()
+        set(v) {
+            val k = v.trim()
+            val sifreli = if (k.isBlank()) null else Kasa.sifrele(k)
+            if (sifreli != null) p.edit().putString("futbol_sifreli", sifreli).apply() else p.edit().remove("futbol_sifreli").apply()
+        }
+
     var uzakEtag: String?
         get() = p.getString("uzak_etag", null)
         set(v) = p.edit().putString("uzak_etag", v).apply()

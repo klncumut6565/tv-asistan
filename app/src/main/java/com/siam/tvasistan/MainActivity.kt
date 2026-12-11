@@ -63,10 +63,14 @@ class MainActivity : Activity() {
     private val yenilenecekler = mutableListOf<() -> Unit>()
     /** Açıkken telefondan API anahtarı bekleyen kurulum (yalnız Yapay zekâ ekranında). */
     private var kurulum: AnahtarKurulum? = null
+    /** Canlı skor (API-Football) anahtarı için ikinci karekod kurulumu (aynı ekranda, isteğe bağlı). */
+    private var futbolKurulum: AnahtarKurulum? = null
 
     private fun kurulumuDurdur() {
         kurulum?.durdur()
         kurulum = null
+        futbolKurulum?.durdur()
+        futbolKurulum = null
     }
 
     private val yenileyici = object : Runnable {
@@ -284,6 +288,28 @@ class MainActivity : Activity() {
         }
         Karekod.bitmap(yeni.adres, ui.dp(260))?.let { kkResim.setImageBitmap(it) }
         kurulum = yeni.also { it.baslat() }
+
+        // İsteğe bağlı: canlı futbol skoru için API-Football anahtarı (aynı şifreli karekod akışı, tur=futbol)
+        s.ekle(ui.bolum("Canlı skor anahtarı (isteğe bağlı)"))
+        s.ekle(ui.aciklama(
+            "Canlı maç skoru ve dakikası için ücretsiz API-Football anahtarı (günde 100 istek). Karekodu okutun, " +
+                "api-football.com panelindeki anahtarı yapıştırın. TV anahtarı gerçek veriyle dener ve sonucu burada gösterir. " +
+                (if (a.futbolAnahtari.isNotBlank()) "Şu an KAYITLI." else "Şu an kayıtlı değil.")
+        ))
+        val fk = ui.yatay().apply { gravity = Gravity.CENTER_VERTICAL }
+        val fkResim = ImageView(this).apply { contentDescription = "Canlı skor anahtarı kurulum karekodu" }
+        val fkDurum = ui.yazi("Telefon bekleniyor…", 18f, Renk.ACIK_LILA, kalin = true)
+        fk.addView(fkResim, LinearLayout.LayoutParams(ui.dp(200), ui.dp(200)).apply { rightMargin = ui.dp(28) })
+        fk.addView(fkDurum, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        s.ekle(fk, ust = 10, alt = 10)
+        val futbol = AnahtarKurulum(this, tur = "futbol") { ok, mesaj ->
+            runOnUiThread {
+                fkDurum.text = (if (ok) "✓ " else "✗ ") + mesaj
+                fkDurum.setTextColor(if (ok) Renk.YESIL else Renk.KIRMIZI)
+            }
+        }
+        Karekod.bitmap(futbol.adres, ui.dp(200))?.let { fkResim.setImageBitmap(it) }
+        futbolKurulum = futbol.also { it.baslat() }
 
         s.ekle(ui.bolum("Ya da elle girin"))
         s.ekle(ui.aciklama(

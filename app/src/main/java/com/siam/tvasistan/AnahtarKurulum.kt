@@ -25,6 +25,8 @@ import javax.crypto.spec.SecretKeySpec
  */
 class AnahtarKurulum(
     private val ctx: Context,
+    /** "gemini" (varsayılan, değişmedi) ya da "futbol" (API-Football canlı skor anahtarı; aynı şifreli karekod akışı). */
+    private val tur: String = "gemini",
     /** Sonuç (okhttp iş parçacığında): başarılı mı, kullanıcıya gösterilecek mesaj. */
     private val sonuc: (Boolean, String) -> Unit,
 ) {
@@ -59,7 +61,7 @@ class AnahtarKurulum(
 
     val kod: String = TelefonKoprusu.yeniKod()
     private val sir = ByteArray(32).also { SecureRandom().nextBytes(it) }
-    val adres: String = "${Karekod.SAYFA}/anahtar.html?kod=$kod#s=" +
+    val adres: String = "${Karekod.SAYFA}/anahtar.html?kod=$kod${if (tur == "futbol") "&tur=futbol" else ""}#s=" +
         Base64.encodeToString(sir, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
 
     private val kopru = TelefonKoprusu(
@@ -77,6 +79,23 @@ class AnahtarKurulum(
         sonuc(ok, mesaj)
     }
 
+    /** API-Football anahtarı: gerçek veriyle denenir (3 istek), geçerliyse şifreli saklanır, rapor telefona ve TV'ye gider. */
+    private fun futbolKur(anahtar: String) {
+        if (!Regex("^[A-Za-z0-9]{20,64}$").matches(anahtar)) {
+            yanit(false, "Bu bir API-Football anahtarına benzemiyor. Paneldeki anahtarı tam olarak kopyalayın.")
+            return
+        }
+        val k = com.siam.tvasistan.arastirma.FutbolApi.kontrol(anahtar)
+        Log.i(ETIKET, "TANI futbol anahtarı: geçerli=${k.gecerli} rapor=${k.rapor.replace("\n", " | ")}")
+        when (k.gecerli) {
+            false -> yanit(false, k.rapor)
+            else -> {
+                Ayarlar(ctx).futbolAnahtari = anahtar
+                yanit(true, k.rapor)
+            }
+        }
+    }
+
     private fun geldi(yuk: JSONObject) {
         val anahtar = try {
             val iv = Base64.decode(yuk.getString("iv"), Base64.DEFAULT)
@@ -90,6 +109,7 @@ class AnahtarKurulum(
             yanit(false, "Şifre çözülemedi. TV'deki karekodu yeniden okutun.")
             return
         }
+        if (tur == "futbol") { futbolKur(anahtar); return }
         if (!DESEN.matches(anahtar)) {
             yanit(false, "Bu bir Gemini API anahtarına benzemiyor. AI Studio'daki anahtarı tam olarak kopyalayın.")
             return
