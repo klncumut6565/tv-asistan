@@ -150,6 +150,10 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
     @Volatile private var uyandirma: Uyandirma? = null
     /** ŞAKA (tekrarlama) modu: sohbet kapanana ya da kullanıcı kapatana kadar açık. */
     @Volatile var sakaModu = false
+    /** Kullanıcının bu turdaki son sözü (ses dökümü ya da telefondan yazılan komut): şaka modu kilidi buna bakar. */
+    @Volatile var sonKullaniciSozu = ""
+    /** Panelin durum satırına yazar (ana iş parçacığında). */
+    fun panelDurumu(m: String) { ana.post { panel.durum(m) } }
 
     // ---- Telefon mikrofonu (TelefonKoprusu) ----
     private var telefon: TelefonKoprusu? = null
@@ -339,6 +343,7 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
     private fun telefondanKomut(metin: String) {
         val m = metin.trim().take(500)
         if (m.isEmpty()) return
+        sonKullaniciSozu = m
         // ok: true = yapıldı, false = yapılamadı, yok = bilgi/ara durum (telefon sayfası rozet gösterir)
         fun yanit(y: String, bitti: Boolean, ok: Boolean? = null) {
             telefon?.olayGonder("komut_yanit", org.json.JSONObject().put("m", y).put("bitti", bitti).apply { ok?.let { put("ok", it) } })
@@ -716,6 +721,7 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
         oturumSonuOynat = false
         kullaniciMetin.clear()
         asistanMetin.clear()
+        sonKullaniciSozu = ""
         yeniTur = true
         konusmaPenceresiBitis = SystemClock.elapsedRealtime() + 12_000
         medyaSessizUyarisi = false
@@ -1264,6 +1270,7 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
                 turDuzeltildi = false
             }
             kullaniciMetin.append(t)
+            sonKullaniciSozu = kullaniciMetin.toString()
             // Uzun ekran görevi sürerken "dur / vazgeç": görev bir sonraki adımda bırakılır (ses akışı değişmez)
             if (araclar.gezginiDurdur(kullaniciMetin.toString())) panel.durum("Durduruluyor…")
             if (durum == Durum.DINLIYOR && !bekleyenKapat && !sakaModu) hizli.metin(kullaniciMetin.toString())

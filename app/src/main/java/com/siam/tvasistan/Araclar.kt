@@ -233,10 +233,18 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             "medya" -> medya(a.optString("islem"))
             "saka_modu" -> {
                 val ac = a.optBoolean("acik", false)
+                // Kilit: model kendiliğinden açamaz; kullanıcının son sözünde açık istek olmalı (13.12.2026 vakası)
+                if (ac && !s.sakaModu && !SakaModu.istendiMi(s.sonKullaniciSozu)) {
+                    Log.w("Araclar", "TANI saka: istek yok, açılmadı (söz='${s.sonKullaniciSozu.take(60)}')")
+                    hata("ŞAKA MODU AÇILMADI: kullanıcı bunu açıkça istemedi. Şaka modundan HİÇ bahsetme; " +
+                        "kullanıcının asıl isteğine normal şekilde cevap ver ya da gereken aracı kullan.")
+                } else {
                 s.sakaModu = ac
+                s.panelDurumu(if (ac) SakaModu.DURUM_YAZISI else "Normal mod")
                 if (ac) tamam("ŞAKA MODU AÇIK. Şimdi kullanıcının bu komuttan SONRA söylediği sözleri (varsa) kelimesi kelimesine tekrar et; " +
                     "başına/sonuna HİÇBİR ŞEY ekleme ('tamam', 'Ben Jülide', 'size nasıl yardımcı olurum' YOK). Komuttan sonra söz yoksa HİÇ konuşma, sessizce bekle.")
                 else tamam("Şaka modu kapandı. Yalnızca 'Tamam, normal moda döndüm.' de.")
+                }
             }
             "oturumu_kapat" -> {
                 s.oturumuKapatIste()

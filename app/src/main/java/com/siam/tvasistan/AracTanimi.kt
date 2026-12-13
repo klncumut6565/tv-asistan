@@ -130,7 +130,7 @@ object AracTanimi {
                 P("aranan", "STRING", "unut: silinecek kaydın içinde geçen kelime(ler) ya da 'hepsi'"),
                 P("ad", "STRING", "youtube_profili: profil adı, ekranda göründüğü gibi")
             ), listOf("islem")))
-        .put(fn("sohbet", "Sohbetin kendisi. kapat: sohbeti bitirir ve Jülide'yi kapatır (YALNIZ kullanıcı açıkça 'sohbeti kapat', 'Jülide kapan', 'görüşürüz' derse); saka_ac: ŞAKA modu (kullanıcının sözlerini aynen tekrar et); saka_kapat: normal moda dön.",
+        .put(fn("sohbet", "Sohbetin kendisi. Normal sohbet için bu aracı ÇAĞIRMA; saka_ac YALNIZ kullanıcı açıkça 'şaka modunu aç', 'söylediklerimi tekrarla' ya da 'dediklerimi tekrar et' derse. kapat: sohbeti bitirir ve Jülide'yi kapatır (YALNIZ kullanıcı açıkça 'sohbeti kapat', 'Jülide kapan', 'görüşürüz' derse); saka_ac: ŞAKA modu (kullanıcının sözlerini aynen tekrar et); saka_kapat: normal moda dön.",
             listOf(P("islem", "STRING", "Ne yapılacak", listOf("kapat", "saka_ac", "saka_kapat"))), listOf("islem")))
 
     /** Eski (iç) araç tanımları: Araclar.calistir bunlarla çalışır. Modele GÖSTERİLMEZ (bkz. [bildirimler]). */
