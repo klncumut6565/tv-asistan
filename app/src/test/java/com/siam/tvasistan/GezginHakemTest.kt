@@ -22,6 +22,22 @@ class GezginHakemTest {
         assertNull(GorselGezgin.hakemKarari(j("""{"kanit":"x"}""")))
         assertNull(GorselGezgin.hakemKarari(null))
     }
+
+    /** Hakeme ulaşılamadı (kota/ağ): eskiden basarili=true dönüyor, Jülide doğrulanmamış işe "açtım" diyebiliyordu. */
+    @Test fun hakemYoksaBasariSayilmaz() {
+        val s = GorselGezgin.dogrulanamadiSonucu("Film oynuyor görünüyor", listOf("1. tamam"))
+        assertEquals(false, s.basarili)
+        assertEquals(true, s.dogrulanamadi)
+        assertEquals(emptyList<String>(), s.eylemler)
+        assertEquals(false, GorselGezgin.Sonuc(false, "olmadı", emptyList()).dogrulanamadi)
+    }
+
+    @Test fun dogrulanamayanGorevdeActimDemekIhlaldir() {
+        val m = GorselGezgin.dogrulanamadiMesaji("Prime'da 'X'", "Film oynuyor görünüyor")
+        val arac = listOf(SozDenetcisi.AracKaydi("gorev_yap", false, m))
+        assertEquals("actim", SozDenetcisi.degerlendir("Filmi açtım.", arac)?.iddia)
+        assertNull(SozDenetcisi.degerlendir("Kontrol edemedim, ekranda görünüyor mu?", arac))
+    }
 }
 
 /** Gezginin numaralı öğe (erişilebilirlik) seçimi: model numara verir, koordinat tahmini gerekmez. */

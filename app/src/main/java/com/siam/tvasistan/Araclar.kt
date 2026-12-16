@@ -410,6 +410,9 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
 
     private fun tamam(m: String) = JSONObject().put("sonuc", m)
     private fun hata(m: String) = JSONObject().put("hata", m)
+    /** Görev olmuş olabilir ama hakem doğrulayamadı: "hata" olarak döner (başarı iddiası denetime takılsın), bayrakla ayırt edilir. */
+    private fun dogrulanamadi(gorev: String, g: GorselGezgin.Sonuc) =
+        hata(GorselGezgin.dogrulanamadiMesaji(gorev, g.mesaj)).put("dogrulanamadi", true)
 
     private fun baslat(i: Intent): Boolean = try {
         s.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -544,6 +547,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         val siyah = ekranGoruntusu.bitmap(320)?.let { b -> EkranGoruntusu.siyahMi(b).also { b.recycle() } } == true
         if (siyah) korumaliOynatmaMesaji()?.let { return tamam("DOĞRULANDI: '$ad' $gorunenAd'da açıldı. $it") }
         Log.i("TvAsistan", "TANI prime: gezgin=${g.basarili} siyah=$siyah — ${g.mesaj.take(120)}")
+        if (g.dogrulanamadi) return dogrulanamadi("$gorunenAd'da '$ad'", g)
         return if (g.basarili) tamam("'$ad' $gorunenAd'da açıldı (ekranda doğrulandı: ${g.mesaj.take(160)}).")
         else hata("$gorunenAd'da '$ad' seçilip OYNATILAMADI: ${g.mesaj.take(200)}. Kullanıcıya açtım DEME; ne olduğunu kısaca söyle. " +
             "Sonuçlar ekrandaysa kullanıcı kumandayla seçebilir.$ek")
@@ -595,7 +599,8 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             "sonra aynı aramayı tekrar çağır.$ACILMADI"
         val g = gorselGezgin.yurut("$gorunenAd 'Kim izliyor?' ekranındasın: '$ad' profilini seç (odağı yön tuşlarıyla '$ad' üzerine getir, tamam). " +
             "Başka profile, Çocuklar'a ya da Profil ekle'ye BASMA. Profil seçilip ana sayfa gelince bitti.", 6, numarali = false)
-        if (!g.basarili) return "$gorunenAd profil ekranında '$ad' seçilemedi: ${g.mesaj.take(120)}$ACILMADI"
+        // Ara adım: doğrulanamadıysa devam edilir (eski akış); sonucu asıl görevin kendi kontrolü belirler
+        if (!g.basarili && !g.dogrulanamadi) return "$gorunenAd profil ekranında '$ad' seçilemedi: ${g.mesaj.take(120)}$ACILMADI"
         primeProfilSecildi = true
         SystemClock.sleep(3000)
         return null
@@ -1265,7 +1270,8 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
     /** "Kim izliyor?" ekranında ADI BELLİ profili seçer (hangi profilin seçileceğine YouTubeSecici.profilKarari karar verir). */
     private fun youtubeProfilSec(ad: String): Boolean =
         gorselGezgin.yurut("YouTube 'Kim izliyor?' ekranındasın: '$ad' profilini seç (odak çerçevesini yön tuşlarıyla '$ad' üzerine getir ve " +
-            "tamam'a bas). Başka profile, Misafir'e, Çocuklar'a ya da Hesap ekle'ye BASMA. Profil seçilip ekran değişince bitti.", 6).basarili
+            "tamam'a bas). Başka profile, Misafir'e, Çocuklar'a ya da Hesap ekle'ye BASMA. Profil seçilip ekran değişince bitti.", 6)
+            .let { it.basarili || it.dogrulanamadi }   // ara adım: çağıran ekranı yeniden kontrol eder
 
     private fun youtubeAra(q: String): JSONObject {
         if (q.isBlank()) return hata("Arama metni boş.")
@@ -1477,7 +1483,8 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             is com.siam.tvasistan.arastirma.FilmKaynagi.Karar.Ucretsiz -> karar.teklif.platform + " (ücretsiz)"
             else -> ""
         }
-        if (acilis.has("hata")) return hata("$nereden açılamadı: ${acilis.optString("hata")}. Kullanıcıya film açıldı DEME.")
+        // Doğrulanamayan açılışta devam: oynatma aşağıda ayrıca denetlenir (oynatmaDogrula)
+        if (acilis.has("hata") && !acilis.optBoolean("dogrulanamadi")) return hata("$nereden açılamadı: ${acilis.optString("hata")}. Kullanıcıya film açıldı DEME.")
 
         // Oynat: ekrana bakarak filmin kendisini bul ve başlat
         val g = gorselGezgin.yurut("'${film.baslik}' (${film.yil}) FİLMİNİN KENDİSİNİ başlat (fragmanı değil): gerekirse arama sonuçlarından doğru filmi seç, " +
@@ -1523,6 +1530,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         val paket = s.aktifPaket
         val r = gorselGezgin.yurut(h, notlu = true)
         yoluNotEt(paket, h, r)
+        if (r.dogrulanamadi) return dogrulanamadi(h, r)
         val ozet = r.adimlar.takeLast(6).joinToString(" ; ")
         return if (r.basarili) tamam("Hedef gerçekleşti (ekranda doğrulandı): ${r.mesaj}. Adımlar: $ozet")
         else hata("Hedef TAMAMLANAMADI: ${r.mesaj}. Yapılan adımlar: ${ozet.ifBlank { "yok" }}. Kullanıcıya açtım DEME; durumu söyle.")
@@ -1555,6 +1563,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         // Korumalı video (Prime, TOD…) oynarken ekran siyah gelir: görev bitti, geri/yeniden açma kilitlenir (primeSecVeOynat ile aynı)
         val siyah = ekranGoruntusu.bitmap(320)?.let { b -> EkranGoruntusu.siyahMi(b).also { b.recycle() } } == true
         if (siyah && !r.mesaj.startsWith("Güvenlik")) korumaliOynatmaMesaji()?.let { return tamam("DOĞRULANDI: hedef gerçekleşti, video oynuyor. $it") }
+        if (r.dogrulanamadi) return dogrulanamadi(h, r)
         val ozet = r.adimlar.takeLast(6).joinToString(" ; ")
         return if (r.basarili) tamam("Hedef gerçekleşti (ekranda doğrulandı): ${r.mesaj}. Adımlar: $ozet")
         else hata("Hedef TAMAMLANAMADI: ${r.mesaj}. Yapılan adımlar: ${ozet.ifBlank { "yok" }}.$ACILMADI")
