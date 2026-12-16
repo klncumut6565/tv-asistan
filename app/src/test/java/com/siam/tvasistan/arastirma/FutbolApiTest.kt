@@ -68,11 +68,11 @@ class FutbolApiTest {
         assertEquals("Çorum FK 1 – 2 Amed SK", o.getString("skor"))
         assertEquals("90+3'", o.getString("dakika"))
         assertEquals("canlı oynanıyor", o.getString("durum"))
-        val goller = o.getJSONArray("goller").toString()
+        val goller = o.getJSONArray("goller").let { d -> (0 until d.length()).joinToString(" | ") { d.getString(it) } }
         assertTrue(goller, goller.contains("12' A. Yılmaz (Amed SK)"))
         assertTrue(goller.contains("45+2' C. Demir (Çorum FK) — penaltıdan"))
         assertTrue(goller.contains("77' D. Şahin (Amed SK) — kendi kalesine"))
-        val kart = o.getJSONArray("kartlar").toString()
+        val kart = o.getJSONArray("kartlar").let { d -> (0 until d.length()).joinToString(" | ") { d.getString(it) } }
         assertTrue(kart, kart.contains("30' B. Kaya (Çorum FK) — sarı kart") && kart.contains("80' B. Kaya (Çorum FK) — kırmızı kart"))
         assertTrue(o.getJSONArray("diger_olaylar").toString().contains("VAR: Goal cancelled"))
         assertTrue(!o.toString().contains("Substitution"))   // oyuncu değişikliği özet değil
