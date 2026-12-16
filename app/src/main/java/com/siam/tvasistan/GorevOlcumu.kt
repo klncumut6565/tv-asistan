@@ -14,7 +14,7 @@ object GorevOlcumu {
 
     /** Çok adımlı ekran görevleri (görsel gezgin kullananlar). */
     private val GEZINME = setOf("ekranda_gorev", "gorev_yap", "youtube_oynat", "film_ac", "sayfada_oynat", "arama_sonucu")
-    private val BILGI = setOf("internette_arastir", "internette_ara", "doviz_kuru", "hava_durumu", "saat_tarih")
+    private val BILGI = setOf("internette_arastir", "internette_ara", "doviz_kuru", "hava_durumu", "saat_tarih", "mac_bilgisi")
 
     /** Komut türü: gezinme > bilgi > hizli > arac > sohbet. */
     fun tur(araclar: List<SozDenetcisi.AracKaydi>, hizli: Boolean): String = when {

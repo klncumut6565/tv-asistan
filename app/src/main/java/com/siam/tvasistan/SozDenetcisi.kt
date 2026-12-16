@@ -25,11 +25,11 @@ object SozDenetcisi {
     /** Başarısı bir eylemin yapıldığını GÖSTERMEYEN araçlar (yalnız okur/gösterir). */
     val OKUMA_ARACLARI = setOf(
         "ekrani_oku", "ekrana_bak", "uygulamalari_listele", "cihaz_durumu", "kaynaklari_listele",
-        "internette_arastir", "doviz_kuru", "hava_durumu", "saat_tarih",
+        "internette_arastir", "doviz_kuru", "hava_durumu", "saat_tarih", "mac_bilgisi",
     )
 
     /** Dünya bilgisi araçları: cevapta geçen "açıldı/kapandı" bir olayı anlatıyor olabilir. */
-    private val BILGI_ARACLARI = setOf("internette_arastir", "doviz_kuru", "hava_durumu", "saat_tarih")
+    private val BILGI_ARACLARI = setOf("internette_arastir", "doviz_kuru", "hava_durumu", "saat_tarih", "mac_bilgisi")
 
     // Kök + geçmiş zaman 1. tekil ("açtım", "kapattım", "değiştirdim"…), Türkçe harfler sadeleştirilmiş.
     private val KOKLER = listOf(

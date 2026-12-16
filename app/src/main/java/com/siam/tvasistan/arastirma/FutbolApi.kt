@@ -8,7 +8,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * API-Football (api-sports.io, resmî; ücretsiz plan günde 100 istek) — canlı skor kaynağı.
- * 1. AŞAMA: yalnız anahtar kurulumunda GERÇEK veriyle denetim raporu (3 istek). Canlı skor aracı 2. aşamada, ayrı onayla.
+ * 1. AŞAMA: anahtar kurulumunda GERÇEK veriyle denetim raporu (3 istek).
+ * 2. AŞAMA (16.12.2026): [sorgula] — bilgi(islem=mac) aracı; skor, dakika, golcü, kart, VAR, bugünkü ve sıradaki maç.
  * Anahtar repoda/APK'da YOK; telefondan şifreli kurulumla gelir, TV'de Keystore ile saklanır (Ayarlar.futbolAnahtari).
  * Ayrıştırma saf Kotlin (birim testli); ağ yalnız [kontrol] içinde.
  */
@@ -106,5 +107,254 @@ object FutbolApi {
         val durum = getir(anahtar, "/status")
         if (durum == null || hatalar(durum) != null) return raporKur(durum, null, null)
         return raporKur(durum, getir(anahtar, "/leagues?country=Turkey&current=true"), getir(anahtar, "/fixtures?live=all"))
+    }
+
+    // ───────── 2. AŞAMA: maç aracı (bilgi(islem=mac) → Araclar "mac_bilgisi") ─────────
+    // Ayrıştırma/eşleştirme/biçim saf (birim testli); ağ ve önbellek yalnız [sorgula] içinde.
+
+    /** Maç olayı (gol, kart, VAR…). dakika/ek API'den aynen; tahmin yok. */
+    data class Olay(val dakika: Int?, val ek: Int?, val takim: String, val oyuncu: String, val tur: String, val detay: String)
+
+    /** olaylar: null = yanıtta olay alanı YOK (ayrıca sorulmalı); boş liste = olay yok. */
+    data class Mac(
+        val id: Long, val lig: String, val ulke: String, val ev: String, val dep: String,
+        val golEv: Int?, val golDep: Int?, val kisa: String, val dakika: Int?, val ek: Int?, val tarih: String,
+        val olaylar: List<Olay>?,
+    )
+
+    /** API durum kodu → canli / devre_arasi / bitti / baslamadi / durdu / ertelendi_iptal / bilinmiyor. */
+    fun durumTuru(kisa: String): String = when (kisa) {
+        "1H", "2H", "ET", "P", "LIVE" -> "canli"
+        "HT", "BT" -> "devre_arasi"
+        "FT", "AET", "PEN" -> "bitti"
+        "NS", "TBD" -> "baslamadi"
+        "INT", "SUSP" -> "durdu"
+        "PST", "CANC", "ABD", "AWD", "WO" -> "ertelendi_iptal"
+        else -> "bilinmiyor"
+    }
+
+    private val DURUM_YAZI = mapOf(
+        "canli" to "canlı oynanıyor", "devre_arasi" to "devre arası", "bitti" to "maç bitti", "baslamadi" to "henüz başlamadı",
+        "durdu" to "maç durduruldu", "ertelendi_iptal" to "ertelendi ya da iptal", "bilinmiyor" to "durum bilinmiyor",
+    )
+
+    private fun intYaDaNull(o: JSONObject?, k: String): Int? = if (o == null || o.isNull(k) || !o.has(k)) null else o.optInt(k)
+
+    fun olaylariOku(dizi: JSONArray?): List<Olay>? {
+        if (dizi == null) return null
+        return (0 until dizi.length()).mapNotNull { i ->
+            val e = dizi.optJSONObject(i) ?: return@mapNotNull null
+            val t = e.optJSONObject("time")
+            Olay(intYaDaNull(t, "elapsed"), intYaDaNull(t, "extra"), e.optJSONObject("team")?.optString("name").orEmpty(),
+                e.optJSONObject("player")?.optString("name").orEmpty().takeIf { it != "null" }.orEmpty(),
+                e.optString("type"), e.optString("detail"))
+        }
+    }
+
+    /** /fixtures yanıtı → maç listesi (live=all, date=…, id=… ve team&next için aynı biçim). */
+    fun maclar(j: JSONObject): List<Mac> {
+        val r = j.optJSONArray("response") ?: return emptyList()
+        return (0 until r.length()).mapNotNull { i ->
+            val o = r.optJSONObject(i) ?: return@mapNotNull null
+            val f = o.optJSONObject("fixture") ?: return@mapNotNull null
+            val st = f.optJSONObject("status")
+            val lig = o.optJSONObject("league")
+            val g = o.optJSONObject("goals")
+            Mac(f.optLong("id"), lig?.optString("name").orEmpty(), lig?.optString("country").orEmpty(),
+                o.optJSONObject("teams")?.optJSONObject("home")?.optString("name").orEmpty(),
+                o.optJSONObject("teams")?.optJSONObject("away")?.optString("name").orEmpty(),
+                intYaDaNull(g, "home"), intYaDaNull(g, "away"), st?.optString("short").orEmpty(),
+                intYaDaNull(st, "elapsed"), intYaDaNull(st, "extra"), f.optString("date"),
+                if (o.has("events")) olaylariOku(o.optJSONArray("events")) else null)
+        }
+    }
+
+    // Takım adı eşleştirme: "Amedspor" ↔ "Amed SK", "Çorumspor" ↔ "Çorum FK", "Başakşehir" ↔ "Istanbul Basaksehir"
+    private val GENEL_EK = setOf("sk", "fk", "jk", "as", "fc", "cf", "sc", "ac", "spor", "kulubu", "futbol", "kulub", "belediyespor")
+
+    fun takimAnahtari(ad: String): String {
+        val k = ad.lowercase(java.util.Locale.forLanguageTag("tr"))
+            .replace('ı', 'i').replace('ş', 's').replace('ğ', 'g').replace('ü', 'u').replace('ö', 'o').replace('ç', 'c')
+            .replace('é', 'e').replace('á', 'a')
+            .replace(Regex("[^a-z0-9 ]"), " ")
+        return k.split(' ').filter { it.length >= 2 && it !in GENEL_EK }
+            .joinToString("") { if (it.length > 6 && it.endsWith("spor")) it.dropLast(4) else it }
+    }
+
+    fun esles(istenen: String, ad: String): Boolean {
+        val a = takimAnahtari(istenen); val b = takimAnahtari(ad)
+        if (a.length < 3 || b.length < 3) return false
+        return a == b || (a.length >= 4 && b.contains(a)) || (b.length >= 4 && a.contains(b))
+    }
+
+    /** "Amedspor - Çorum FK", "Amedspor ve Çorum", "Galatasaray" → takım parçaları. */
+    fun takimParcalari(takim: String): List<String> =
+        takim.split(Regex("\\s+[-–—]\\s+|[-–—/]|\\s+(ve|vs|ile|v)\\s+", RegexOption.IGNORE_CASE))
+            .map { it.trim() }.filter { takimAnahtari(it).length >= 3 }
+
+    fun macBul(liste: List<Mac>, takim: String): List<Mac> {
+        val p = takimParcalari(takim)
+        if (p.isEmpty()) return emptyList()
+        return liste.filter { m -> p.all { esles(it, m.ev) || esles(it, m.dep) } }
+    }
+
+    /** Öncelikli ligler (ID varsayılmaz, ad/ülke ile): Türkiye, UEFA kupaları, büyük uluslararası turnuvalar. */
+    private val ULUSLARARASI = listOf("champions league", "europa league", "conference league", "world cup", "euro championship",
+        "nations league", "copa america", "africa cup")
+    private val TURK_SIRA = listOf("super lig", "1. lig", "2. lig", "3. lig", "cup")
+
+    fun oncelik(m: Mac): Int? {
+        val lig = m.lig.lowercase(java.util.Locale.ROOT).replace('ü', 'u').replace('ş', 's').replace('ı', 'i')
+        if (m.ulke == "Turkey") return TURK_SIRA.indexOfFirst { lig.contains(it) }.let { if (it < 0) 5 else it }
+        if (m.ulke == "World" || m.ulke == "Europe") ULUSLARARASI.indexOfFirst { lig.contains(it) }.let { if (it >= 0) return 10 + it }
+        return null
+    }
+
+    fun dakikaYazisi(m: Mac): String? = m.dakika?.let { d -> if (m.ek != null && m.ek > 0) "$d+${m.ek}'" else "$d'" }
+
+    /** Modelin söyleyeceği maç özeti: yalnız API'deki alanlar, eksik olan açıkça "yok" yazılır. */
+    fun macOzeti(m: Mac, detay: Boolean): JSONObject {
+        val tur = durumTuru(m.kisa)
+        val o = JSONObject().put("ev_sahibi", m.ev).put("deplasman", m.dep).put("lig", m.lig)
+            .put("durum", DURUM_YAZI[tur] ?: tur)
+        if (tur == "baslamadi" || tur == "ertelendi_iptal") {
+            if (m.tarih.length >= 16) o.put("baslama", m.tarih.substring(0, 10) + " " + m.tarih.substring(11, 16))
+        } else {
+            o.put("skor", if (m.golEv != null && m.golDep != null) "${m.ev} ${m.golEv} – ${m.golDep} ${m.dep}" else "skor verisi yok")
+            if (tur == "canli" || tur == "durdu") dakikaYazisi(m)?.let { o.put("dakika", it) }
+        }
+        if (!detay || tur == "baslamadi") return o
+        val ol = m.olaylar
+        if (ol == null) return o.put("olaylar", "API olay verisi vermedi; golcü/kart bilgisi YOK, uydurma")
+        fun zaman(e: Olay) = e.dakika?.let { d -> if (e.ek != null && e.ek > 0) "$d+${e.ek}'" else "$d'" } ?: "?'"
+        fun kim(e: Olay) = e.oyuncu.ifBlank { "oyuncu adı yok" } + " (${e.takim})"
+        val goller = ol.filter { it.tur == "Goal" && it.detay != "Missed Penalty" }.map {
+            "${zaman(it)} ${kim(it)}" + when (it.detay) { "Own Goal" -> " — kendi kalesine"; "Penalty" -> " — penaltıdan"; else -> "" }
+        }
+        val kartlar = ol.filter { it.tur == "Card" }.map {
+            "${zaman(it)} ${kim(it)} — " + when { it.detay.contains("Red", true) -> "kırmızı kart"; it.detay.contains("Second", true) -> "ikinci sarıdan kırmızı"; else -> "sarı kart" }
+        }
+        val diger = ol.filter { it.tur == "Var" || it.detay == "Missed Penalty" }.map {
+            "${zaman(it)} " + (if (it.detay == "Missed Penalty") "kaçan penaltı: ${kim(it)}" else "VAR: ${it.detay} (${it.takim})")
+        }
+        return o.put("goller", JSONArray(goller)).put("kartlar", JSONArray(kartlar)).put("diger_olaylar", JSONArray(diger))
+    }
+
+    /** Hata türü: anahtar_gecersiz / kota / dakika_siniri / plan_kisiti / sunucu / ag / diger. null = hata yok. */
+    fun hataTuru(j: JSONObject?): Pair<String, String>? {
+        if (j == null) return "ag" to "API-Football'a ulaşılamadı (internet bağlantısı ya da sunucu)"
+        val e = hatalar(j) ?: return null
+        val k = e.lowercase(java.util.Locale.ROOT)
+        return when {
+            k.startsWith("token") || k.contains("http 401") || k.contains("http 403") -> "anahtar_gecersiz" to "API-Football anahtarı geçersiz"
+            k.startsWith("requests") || k.contains("http 429") || k.contains("request limit") -> "kota" to "API-Football günlük istek sınırı doldu"
+            k.startsWith("ratelimit") -> "dakika_siniri" to "API-Football dakikalık istek sınırı doldu"
+            k.startsWith("plan") -> "plan_kisiti" to "ücretsiz plan bu veriye izin vermiyor ($e)"
+            k.contains("http 5") -> "sunucu" to "API-Football sunucusu cevap vermiyor"
+            else -> "diger" to "API-Football hatası: $e"
+        }
+    }
+
+    private fun yedek(kod: String, neden: String) = JSONObject().put("yedek_gerekli", true).put("neden_kodu", kod).put("neden", neden)
+
+    // ───── ağ + kısa önbellek (canlı 45 sn; günün listesi 3 dk; takım kimliği 1 gün) ─────
+    private class Kayit(val zaman: Long, val j: JSONObject)
+    private val onbellek = java.util.concurrent.ConcurrentHashMap<String, Kayit>()
+    @Volatile private var kalan: Pair<String, Int>? = null   // (gün, kalan istek) — x-ratelimit-requests-remaining
+    private val IST = java.time.ZoneId.of("Europe/Istanbul")
+
+    private fun bugun(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(IST).toLocalDate().toString()
+
+    private fun istek(anahtar: String, yol: String, omurMs: Long, simdi: Long): Pair<JSONObject?, Long> {
+        onbellek[yol]?.let { if (simdi - it.zaman < omurMs) return it.j to (simdi - it.zaman) }
+        kalan?.let { (gun, n) -> if (gun == bugun(simdi) && n <= 2) return JSONObject().put("errors", JSONObject().put("requests", "request limit (kalan $n)")) to 0L }
+        val j = try {
+            http.newCall(Request.Builder().url("$TABAN$yol").header("x-apisports-key", anahtar).build()).execute().use { r ->
+                r.header("x-ratelimit-requests-remaining")?.toIntOrNull()?.let { kalan = bugun(simdi) to it }
+                if (!r.isSuccessful) JSONObject().put("errors", JSONObject().put("http", "HTTP ${r.code}"))
+                else JSONObject(r.body?.string().orEmpty())
+            }
+        } catch (_: Exception) { null }
+        if (j != null && hatalar(j) == null) onbellek[yol] = Kayit(simdi, j)
+        return j to 0L
+    }
+
+    /** Son bilinen günlük kalan istek (TANI logu için); bilinmiyorsa null. */
+    fun kalanIstek(): Int? = kalan?.second
+
+    /**
+     * Aracın tek girişi (ağ iş parçacığında). kapsam: canli | bugun | siradaki. takim boş olabilir (liste).
+     * Dönüş ya API verisi (kaynak=API-Football) ya da yedek_gerekli=true + neden (Araclar internet aramasına düşer).
+     */
+    fun sorgula(anahtar: String, kapsam: String, takim: String, simdi: Long = System.currentTimeMillis()): JSONObject {
+        if (anahtar.isBlank()) return yedek("anahtar_yok", "API-Football anahtarı kurulmamış")
+        val tz = "&timezone=Europe/Istanbul"
+        fun sonuc(ozetler: List<JSONObject>, yas: Long, not: String) = JSONObject()
+            .put("kaynak", "API-Football (resmî maç verisi)")
+            .put("veri_saati", java.time.Instant.ofEpochMilli(simdi - yas).atZone(IST).toLocalTime().toString().take(5))
+            .put("veri_yasi_sn", yas / 1000).put("maclar", JSONArray(ozetler)).put("not", not)
+
+        if (kapsam == "siradaki") {
+            val p = takimParcalari(takim).firstOrNull() ?: return yedek("takim_yok", "hangi takımın maçı sorulduğu belli değil")
+            val (tj, _) = istek(anahtar, "/teams?search=" + java.net.URLEncoder.encode(takimAnahtari(p), "UTF-8"), 86_400_000L, simdi)
+            hataTuru(tj)?.let { return yedek(it.first, it.second) }
+            val tr = tj!!.optJSONArray("response") ?: JSONArray()
+            val id = (0 until tr.length()).mapNotNull { tr.optJSONObject(it)?.optJSONObject("team") }
+                .firstOrNull { esles(p, it.optString("name")) }?.optLong("id") ?: return yedek("takim_bulunamadi", "API'de '$p' takımı bulunamadı")
+            val (fj, yas) = istek(anahtar, "/fixtures?team=$id&next=1$tz", 600_000L, simdi)
+            hataTuru(fj)?.let { return yedek(it.first, it.second) }
+            val m = maclar(fj!!).firstOrNull() ?: return yedek("mac_bulunamadi", "API'de '$p' için sıradaki maç yok")
+            return sonuc(listOf(macOzeti(m, false)), yas, "Takımın sıradaki maçı; saat İstanbul saatidir.")
+        }
+
+        // Canlı veri (45 sn) her durumda gerekebilir: canlı maçın skoru 3 dakikalık günlük listeden SÖYLENMEZ.
+        fun canliListe(): Pair<List<Mac>?, Pair<Long, Pair<String, String>?>> {
+            val (j, yas) = istek(anahtar, "/fixtures?live=all$tz", 45_000L, simdi)
+            val h = hataTuru(j)
+            return (if (h == null) maclar(j!!) else null) to (yas to h)
+        }
+        fun ayrinti(m: Mac): Mac {
+            if (m.olaylar != null || durumTuru(m.kisa) == "baslamadi") return m
+            val (j, _) = istek(anahtar, "/fixtures?id=${m.id}$tz", 45_000L, simdi)
+            return if (hataTuru(j) == null) maclar(j!!).firstOrNull() ?: m else m
+        }
+
+        if (kapsam != "bugun" && takim.isNotBlank()) {
+            val (canli, bilgi) = canliListe()
+            bilgi.second?.let { return yedek(it.first, it.second) }
+            macBul(canli!!, takim).takeIf { it.isNotEmpty() }?.let { l ->
+                return sonuc(l.take(2).map { macOzeti(ayrinti(it), true) }, bilgi.first, "Canlı maç verisi.")
+            }
+            // Canlıda yok: bugün başlamamış ya da bitmiş olabilir → günün listesine bak
+        }
+        if (kapsam != "bugun" && takim.isBlank()) {
+            val (canli, bilgi) = canliListe()
+            bilgi.second?.let { return yedek(it.first, it.second) }
+            val secili = canli!!.mapNotNull { m -> oncelik(m)?.let { it to m } }.sortedBy { it.first }.map { it.second }
+            if (secili.isEmpty()) return sonuc(emptyList(), bilgi.first,
+                "Şu an Türkiye liglerinde ve UEFA/uluslararası kupalarda canlı maç yok" +
+                    (if (canli.isNotEmpty()) " (dünyada ${canli.size} canlı maç var; takım adı verilirse bakılır)." else "."))
+            return sonuc(secili.take(12).map { macOzeti(it, false) }, bilgi.first,
+                "Toplam ${secili.size} canlı maç" + (if (secili.size > 12) "; ilk 12 verildi, 3-5 tanesini söyle, devamını sor." else "."))
+        }
+        val (gj, gYas) = istek(anahtar, "/fixtures?date=${bugun(simdi)}$tz", 180_000L, simdi)
+        hataTuru(gj)?.let { return yedek(it.first, it.second) }
+        var gun = maclar(gj!!)
+        // Günün listesinde canlı görünen maçlar 45 sn'lik canlı veriyle tazelenir (eski skor canlı diye söylenmez)
+        if (gun.any { durumTuru(it.kisa) in setOf("canli", "devre_arasi", "durdu") }) {
+            val (canli, _) = canliListe()
+            if (canli != null) gun = gun.map { g -> canli.firstOrNull { it.id == g.id } ?: g }
+            else gun = gun.filterNot { durumTuru(it.kisa) in setOf("canli", "devre_arasi", "durdu") }
+        }
+        if (takim.isNotBlank()) {
+            val l = macBul(gun, takim)
+            if (l.isEmpty()) return yedek("mac_bulunamadi", "API'de bugün '$takim' maçı yok")
+            return sonuc(l.take(2).map { macOzeti(ayrinti(it), true) }, gYas, "Bugünkü maç; saatler İstanbul saatidir.")
+        }
+        val secili = gun.mapNotNull { m -> oncelik(m)?.let { it to m } }
+            .sortedWith(compareBy({ it.first }, { it.second.tarih })).map { it.second }
+        if (secili.isEmpty()) return sonuc(emptyList(), gYas, "Bugün Türkiye liglerinde ve UEFA/uluslararası kupalarda API'de maç görünmüyor.")
+        return sonuc(secili.take(12).map { macOzeti(it, false) }, gYas,
+            "Toplam ${secili.size} maç" + (if (secili.size > 12) "; ilk 12 verildi, 3-5 tanesini söyle, devamını sor." else "."))
     }
 }

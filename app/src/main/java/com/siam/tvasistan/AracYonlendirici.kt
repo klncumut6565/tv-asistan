@@ -36,7 +36,7 @@ object AracYonlendirici {
         "kanal" to listOf("ac", "sonraki", "onceki", "kaydet", "sil", "listeyi_goster", "listeyi_gizle", "tv_listesi"),
         "tv" to listOf("kaynak_degistir", "kaynaklari_listele", "kapat", "uyku_kur", "uyku_iptal", "uyku_durum", "durum", "guncelle", "ayarlar"),
         "kutu" to listOf("kisayol_calistir", "kayit_baslat", "kaydet", "sil", "listele", "giris_ayarla"),
-        "bilgi" to listOf("arastir", "doviz", "hava", "saat"),
+        "bilgi" to listOf("mac", "arastir", "doviz", "hava", "saat"),
         "hafiza" to listOf("hatirla", "unut", "listele", "youtube_profili"),
         "sohbet" to listOf("kapat", "saka_ac", "saka_kapat"),
     )
@@ -134,6 +134,7 @@ object AracYonlendirici {
                 else -> c(GECERSIZ)
             }
             "bilgi" -> when (islem) {
+                "mac" -> c("mac_bilgisi", al(a, "takim", "kapsam", "sorgu"))
                 "arastir" -> c("internette_arastir", al(a, "sorgu", "guncellik", "konu", "baglam"))
                 "doviz" -> c("doviz_kuru", al(a, "birim"))
                 "hava" -> c("hava_durumu", al(a, "sehir"))
@@ -218,7 +219,7 @@ object AracYonlendirici {
         "uyku_zamanlayicisi" to "tv(islem=uyku_kur)", "cihaz_durumu" to "tv(islem=durum)", "guncelle" to "tv(islem=guncelle)",
         "ayarlari_ac" to "tv(islem=ayarlar)",
         "kutu_kisayol" to "kutu(islem=kisayol_calistir)", "kutu_ayarla" to "kutu(islem=giris_ayarla)",
-        "internette_arastir" to "bilgi(islem=arastir)", "doviz_kuru" to "bilgi(islem=doviz)", "hava_durumu" to "bilgi(islem=hava)",
+        "internette_arastir" to "bilgi(islem=arastir)", "mac_bilgisi" to "bilgi(islem=mac)", "doviz_kuru" to "bilgi(islem=doviz)", "hava_durumu" to "bilgi(islem=hava)",
         "saat_tarih" to "bilgi(islem=saat)",
         "hatirla" to "hafiza(islem=hatirla)", "unut" to "hafiza(islem=unut)", "hatirladiklarim" to "hafiza(islem=listele)",
         "youtube_profili" to "hafiza(islem=youtube_profili)",

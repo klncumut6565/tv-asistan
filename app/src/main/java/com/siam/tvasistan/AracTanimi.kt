@@ -112,15 +112,17 @@ object AracTanimi {
                 P("tuslar", "STRING", "kaydet: isteğe bağlı 'geri*3, sol*5, yukari*3, sag, tamam' biçiminde dizi"),
                 P("giris", "STRING", "giris_ayarla: 'HDMI 1'...'HDMI 4' ya da 'yok'")
             ), listOf("islem")))
-        .put(fn("bilgi", "Sesle cevaplanan BİLGİ soruları (tarayıcı açmaz). arastir: genel/güncel her bilgi (maç, skor, haber, kişi, olay, bilim, tarif, ürün, mevzuat), kaynakları okuyup kanıt düzeyiyle kanıt paketi döndürür; doviz: TCMB kuru; hava: şehrin havası ve 3 günlük tahmin; saat: şu anki saat, tarih, gün (ASLA tahmin etme, her soruda çağır).",
+        .put(fn("bilgi", "Sesle cevaplanan BİLGİ soruları (tarayıcı açmaz). mac: FUTBOL — canlı skor, kaç kaç, dakika, golü kim attı, kartlar, VAR, bugünkü maçlar, takımın sıradaki maçı (API-Football resmî verisi; yoksa kendisi internete bakar); arastir: diğer genel/güncel her bilgi (puan durumu, haber, kişi, olay, bilim, tarif, ürün, mevzuat), kaynakları okuyup kanıt düzeyiyle kanıt paketi döndürür; doviz: TCMB kuru; hava: şehrin havası ve 3 günlük tahmin; saat: şu anki saat, tarih, gün (ASLA tahmin etme, her soruda çağır).",
             listOf(
-                P("islem", "STRING", "Ne yapılacak", listOf("arastir", "doviz", "hava", "saat")),
+                P("islem", "STRING", "Ne yapılacak", listOf("mac", "arastir", "doviz", "hava", "saat")),
                 P("sorgu", "STRING", "arastir: kullanıcının sorusu doğal haliyle; takip sorusunda önceki konuyu ekle"),
                 P("guncellik", "STRING", "arastir: anlik (canlı/bugün), yakin (son günler), kalici (değişmeyen bilgi)", listOf("anlik", "yakin", "kalici")),
                 P("konu", "STRING", "arastir: konu sınıfı", listOf("genel", "spor", "haber", "ekonomi", "bilim", "saglik", "hukuk", "teknoloji", "urun", "kultur")),
                 P("baglam", "STRING", "arastir: takip sorusuysa önceki konuşmadan kısa bağlam"),
                 P("birim", "STRING", "doviz: istenen birim(ler), ör. 'dolar', 'euro ve sterlin'; boşsa dolar ve euro"),
-                P("sehir", "STRING", "hava: şehir/ilçe; boşsa son kullanılan şehir")
+                P("sehir", "STRING", "hava: şehir/ilçe; boşsa son kullanılan şehir"),
+                P("takim", "STRING", "mac: takım(lar), kullanıcının söylediği gibi (ör. 'Amedspor - Çorum FK', 'Galatasaray'); liste soruluyorsa boş"),
+                P("kapsam", "STRING", "mac: canli (şu an / kaç kaç / dakika / golcü), bugun (bugünkü maçlar), siradaki (takımın sonraki maçı)", listOf("canli", "bugun", "siradaki"))
             ), listOf("islem")))
         .put(fn("hafiza", "Kalıcı bellek. hatirla: YALNIZ kullanıcı 'bunu hatırla / unutma / kaydet' derse ya da sen sorup EVET derse (kendiliğinden kayıt YOK; şifre, kimlik/kart no, sağlık bilgisi kaydedilmez); unut: kayıt siler ('hepsi' için önce emin misin diye sor); listele: kayıtlı bilgiler; youtube_profili: YouTube 'Kim izliyor?' ekranında seçilecek profili kaydeder (boş ad tercihi siler).",
             listOf(
@@ -146,6 +148,12 @@ object AracTanimi {
                 P("platform", "STRING", "YALNIZCA kullanıcı açıkça söylediyse: tarayıcı, YouTube, Prime Video, TOD... Söylemediyse BOŞ bırak."),
                 P("tur", "STRING", "film, dizi, muzik, video ya da diger", listOf("film", "dizi", "muzik", "video", "diger"))
             ), listOf("sorgu")))
+        .put(fn("mac_bilgisi", "FUTBOL MAÇ VERİSİ (API-Football): canlı skor, dakika, golcüler, kartlar, VAR; bugünkü maçlar; takımın sıradaki maçı. API yoksa internet aramasına düşer.",
+            listOf(
+                P("takim", "STRING", "Takım(lar), ör. 'Amedspor - Çorum FK'; liste için boş"),
+                P("kapsam", "STRING", "canli / bugun / siradaki", listOf("canli", "bugun", "siradaki")),
+                P("sorgu", "STRING", "Kullanıcının sorusu doğal haliyle (yedek internet araması için)")
+            )))
         .put(fn("saka_modu", "ŞAKA (TEKRARLAMA) MODU: açıkken Jülide kullanıcının söylediğini kelimesi kelimesine, hiçbir şey eklemeden tekrar eder. 'Söylediklerimi tekrarla', 'dediklerimi tekrar et', 'şaka modunu aç' → acik=true. 'Şaka modunu kapat', 'tekrarlamayı bırak', 'normal moda dön' → acik=false.",
             listOf(P("acik", "BOOLEAN", "true: modu aç, false: kapat")), listOf("acik")))
         .put(fn("internette_arastir", "İNTERNET ARAŞTIRMASI (ücretsiz): genel ya da güncel BİLGİ sorularında kullan (bugünkü maçlar, skor, puan durumu, haber, kişi, olay, bilim, tarih, tarif, ürün, mevzuat...). Tarayıcı AÇMAZ. Birden çok kaynağı bulur, en güvenilirlerin sayfasını okur, kopyaları ayıklar ve kanıt düzeyiyle (güçlü/orta/yetersiz) kaynaklı bir kanıt paketi döndürür. Döviz için doviz_kuru, hava için hava_durumu daha nettir.",

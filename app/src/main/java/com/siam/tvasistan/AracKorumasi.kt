@@ -27,7 +27,7 @@ class AracKorumasi(private val sinir: Int = 2) {
          * Kanal/ses gibi YAN ETKİLİ araçlar BİLEREK yok: onlarda sonuç metni değişse de tekrar zaplama/ses yükseltme demektir.
          * Kaynak fikir: your-friend AgentLoop sonuç parmak izi (Apache-2.0), Kotlin'de yeniden yazıldı.
          */
-        val SONUCA_DUYARLI = setOf("internette_arastir", "internette_ara", "doviz_kuru", "hava_durumu")
+        val SONUCA_DUYARLI = setOf("internette_arastir", "internette_ara", "doviz_kuru", "hava_durumu", "mac_bilgisi")
 
         /** Sonucun zaman damgası/önbellek bayrağı dışındaki özü. */
         fun parmakIzi(sonuc: JSONObject): String {

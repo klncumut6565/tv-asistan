@@ -65,6 +65,9 @@ class AracYonlendiriciTest {
         assertEquals("kutu_kisayol", kutu.ad); assertEquals("calistir", kutu.args.getString("islem"))
         assertEquals("internette_arastir", cevir("bilgi", """{"islem":"arastir","sorgu":"maç","guncellik":"anlik"}""").ad)
         assertEquals("doviz_kuru", cevir("bilgi", """{"islem":"doviz","birim":"dolar"}""").ad)
+        val mac = cevir("bilgi", """{"islem":"mac","takim":"Amedspor - Çorum FK","kapsam":"canli","sorgu":"kaç kaç"}""")
+        assertEquals("mac_bilgisi", mac.ad); assertEquals("Amedspor - Çorum FK", mac.args.getString("takim"))
+        assertEquals("canli", mac.args.getString("kapsam")); assertFalse(mac.args.has("islem"))
         assertTrue(cevir("sohbet", """{"islem":"saka_ac"}""").args.getBoolean("acik"))
         assertEquals("gorev_yap", cevir("gorev", """{"hedef":"Blade Runner'ı oynat","uygulama":"Prime Video"}""").ad)
     }
