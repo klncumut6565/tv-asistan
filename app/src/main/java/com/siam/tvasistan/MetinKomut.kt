@@ -54,7 +54,6 @@ class MetinKomut(
                 .put("properties", JSONObject().put("metin", JSONObject().put("type", "STRING").put("description", "Söylenecek metin, kullanıcının verdiği gibi")))
                 .put("required", JSONArray().put("metin")))
         private const val EN_COK_TUR = 8
-        private const val KOTA_BEKLEME_MS = 3 * 3600_000L
         private val JSON = "application/json; charset=utf-8".toMediaType()
         private const val EK_TALIMAT = "\n\nYAZILI KOMUT MODU: Kullanıcı telefondan YAZIYLA komut veriyor; sesli konuşma yok. " +
             "Görevi araçlarla yap; sonra ne yaptığını 1-2 kısa Türkçe cümleyle yaz. Araç başarısız olduysa ya da doğrulanmadıysa " +
@@ -70,8 +69,10 @@ class MetinKomut(
         .readTimeout(60, TimeUnit.SECONDS)
         .callTimeout(75, TimeUnit.SECONDS)
         .build()
+    /** Henüz araç çalışmadıysa ve sağlıklı yedek model varsa: takılan modeli 60 sn yerine 15 sn bekle. */
+    private val httpKisa = http.newBuilder().readTimeout(15, TimeUnit.SECONDS).callTimeout(20, TimeUnit.SECONDS).build()
 
-    private val kotaDolu = HashMap<String, Long>()
+    private val modelSirasi = ModelSirasi.ORTAK
     /** Aynı aracı aynı argümanla döngüye sokmayı engeller (sesli yoldaki korumanın aynısı, ayrı sayaç). */
     private val koruma = AracKorumasi()
     /** Son birkaç yazılı komut/cevap (takip komutları için kısa bağlam). */
@@ -109,22 +110,22 @@ class MetinKomut(
         // 2) Metin Gemini + araçlar
         val k = anahtar().trim()
         if (k.isEmpty()) return Sonuc("Gemini anahtarı TV'de kayıtlı değil.", kayitlar, hata = true)
-        val simdi = System.currentTimeMillis()
-        val sira = MODELLER.sortedBy { (kotaDolu[it] ?: 0) > simdi }
+        val sira = modelSirasi.sirala(MODELLER)
         var sonHata = ""
         for (model in sira) {
             try {
                 val ozetler = mutableListOf<String>()
-                val cevap = modelleYurut(model, k, metin + hizliNot, kayitlar, ozetler, ara)
+                val cevap = modelleYurut(model, k, metin + hizliNot, kayitlar, ozetler, modelSirasi.yedekVar(sira, model), ara)
                 gecmiseEkle(metin, cevap, ozetler)
                 return Sonuc(cevap, kayitlar)
             } catch (e: KotaHatasi) {
-                kotaDolu[model] = System.currentTimeMillis() + KOTA_BEKLEME_MS
+                modelSirasi.kota(model)
                 sonHata = "kota doldu"
                 Log.w(ETIKET, "Yazılı komut: $model kota doldu, sıradaki model")
             } catch (e: ModelYok) {
                 sonHata = e.message.orEmpty()
             } catch (e: Exception) {
+                if (modelSirasi.hata(model, e)) Log.w(ETIKET, "TANI model: $model cevap vermedi (${e.message?.take(60)}), 10 dk listenin sonunda")
                 // Araç çalıştıktan sonra model değiştirmek işi ikinci kez yaptırabilir: dur
                 if (kayitlar.isNotEmpty()) return Sonuc("Komut kısmen işlendi; Gemini cevabı alınamadı (${e.message}).", kayitlar, hata = true)
                 sonHata = e.message.orEmpty()
@@ -151,7 +152,7 @@ class MetinKomut(
     }
 
     private fun modelleYurut(model: String, k: String, metin: String, kayitlar: MutableList<SozDenetcisi.AracKaydi>,
-                             ozetler: MutableList<String>, ara: (String) -> Unit): String {
+                             ozetler: MutableList<String>, yedekVar: Boolean, ara: (String) -> Unit): String {
         val icerik = JSONArray()
         gecmis.forEach { icerik.put(it) }
         icerik.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", metin))))
@@ -164,7 +165,9 @@ class MetinKomut(
         repeat(EN_COK_TUR) {
             val govde = JSONObject(govdeSabit.toString()).put("contents", icerik)
             sonModelTuru++
-            val j = istek(model, k, govde)
+            // Araç çalıştıktan sonra zaman aşımı işi yarıda bırakır: kısa bekleme yalnız hiç araç çalışmadıysa
+            val j = istek(if (yedekVar && kayitlar.isEmpty()) httpKisa else http, model, k, govde)
+            modelSirasi.basarili(model)
             val aday = j.optJSONArray("candidates")?.optJSONObject(0)
             val modelIcerik = aday?.optJSONObject("content") ?: throw IOException("boş cevap (${aday?.optString("finishReason") ?: "aday yok"})")
             val parcalar = modelIcerik.optJSONArray("parts") ?: JSONArray()
@@ -217,13 +220,13 @@ class MetinKomut(
             " Sonra yön tuşlarıyla (tus) odağı hedefe taşı ve tamam'a bas. Görüntüde OLMAYAN bir şeyi uydurma.")
     }
 
-    private fun istek(model: String, k: String, govde: JSONObject): JSONObject {
+    private fun istek(istemci: OkHttpClient, model: String, k: String, govde: JSONObject): JSONObject {
         val r = Request.Builder()
             .url("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
             .header("x-goog-api-key", k)
             .post(govde.toString().toRequestBody(JSON))
             .build()
-        http.newCall(r).execute().use { y ->
+        istemci.newCall(r).execute().use { y ->
             val metin = y.body?.string().orEmpty()
             if (y.isSuccessful) return JSONObject(metin)
             val mesaj = try { JSONObject(metin).optJSONObject("error")?.optString("message").orEmpty() } catch (_: Exception) { "" }
