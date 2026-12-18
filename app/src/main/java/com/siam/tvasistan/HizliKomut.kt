@@ -23,6 +23,9 @@ object HizliKomut {
     private val HITAP = Regex("^((hey|hay|ey) )?(julide|culide|julida)( |$)")
     private val NEZAKET = Regex("( (lutfen|hadi|bakalim|misin|musun|abla|canim))+$")
 
+    /** Söz başındaki anlam taşımayan sözler. "yok/hayır/değil" BİLEREK yok: düzeltme cümlesi Gemini'ye kalmalı. */
+    private val DOLGU = Regex("^((e{2,}|i{2,}|h?m{2,}|sey|simdi|tamam|peki|hadi|haydi|bir de) )+")
+
     private const val AC = "(ac|acar|acsana|acin|acabilir)"
     private const val GEC = "(gec|gecer|gecsene|gecin|gecebilir)"
 
@@ -56,25 +59,63 @@ object HizliKomut {
     private val SONRAKI_KANAL = Regex("^(((bir )?sonraki|ileriki) kanal(a)?( ($GEC|$AC))?|kanal(i)? (yukari|ileri))$")
     private val ONCEKI_KANAL = Regex("^((bir )?onceki kanal(a)?( ($GEC|$AC|don))?|kanal(i)? (asagi|geri))$")
 
-    private val SES_ARTIR = Regex("^ses(i)?( (biraz|bir tik|az|biraz daha))? (artir|yukselt|yukari al|yukari)$")
-    private val SES_AZALT = Regex("^ses(i)?( (biraz|bir tik|az|biraz daha))? (azalt|kis|dusur|alcalt|asagi al|asagi)$")
+    private val SES_ARTIR = Regex("^ses(i)?( (biraz|bir tik|az|biraz daha))? (artir(ir)?|yukselt(ir)?|yukari al|yukari)$")
+    private val SES_AZALT = Regex("^ses(i)?( (biraz|bir tik|az|biraz daha))? (azalt(ir)?|kis(ar)?|dusur(ur)?|alcalt(ir)?|asagi al|asagi)$")
     private val SESSIZ = Regex("^(sessize al|sesi kapat|sesi kes)$")
     /** "ses seviyesini 17 yap", "sesi 13'e getir", "ses 20 olsun": TV'nin kendi ses kademesi (yüzde değil). */
     private val SES_SEVIYE = Regex("^ses(i|in)?( seviye(si|sini)?)? (\\d{1,3})( (e|a|ye|ya|e kadar|a kadar))? (yap|ayarla|olsun|getir|al|cek|ver)$")
 
     private const val MEDYA_NESNE = "((videoyu|filmi|diziyi|sarkiyi|muzigi|yayini) )?"
-    private val DURAKLAT = Regex("^$MEDYA_NESNE(duraklat|durdur)$")
+    private val DURAKLAT = Regex("^$MEDYA_NESNE(duraklat(ir)?|durdur(ur)?)$")
     private val OYNAT = Regex("^(${MEDYA_NESNE}oynat|(videoyu|filmi|diziyi|sarkiyi|muzigi) (devam ettir|baslat)|videoya devam et)$")
     private val ILERI_SAR = Regex("^(biraz )?ileri sar$")
     private val GERI_SAR = Regex("^(biraz )?geri sar$")
 
-    private val HDMI = Regex("^hdmi ?(1|2|3|4|bir|iki|uc|dort)( ?(e|ye|a|ya|ine|ina))? ((girisine|girise|kaynagina) )?($GEC|$AC)$")
-    private val SAYI = mapOf("bir" to "1", "iki" to "2", "uc" to "3", "dort" to "4")
+    private val HDMI = Regex("^hdmi ?(1|2|3|4|bir|iki|uc|dort|dord)( ?(e|ye|a|ya|ine|ina|i|yi|u))? ((girisine|girise|kaynagina) )?($GEC|$AC)$")
+    private val SAYI = mapOf("bir" to "1", "iki" to "2", "uc" to "3", "dort" to "4", "dord" to "4")
 
     /** Ad, bilinen bir kanal adı mı ("trt 1", "TV8", "Kanal 7")? */
     fun bilinenKanalMi(ad: String): Boolean {
         val a = KanalHafizasi.anahtar(ad)
         return a.isNotEmpty() && KANALLAR.keys.any { KanalHafizasi.anahtar(it) == a }
+    }
+
+    /** "Fox TV" ve "NOW" aynı kanaldır: bilinen adlar tek ada indirilip karşılaştırma anahtarı üretilir. */
+    private fun kanalKimligi(ad: String): String {
+        val a = KanalHafizasi.anahtar(ad)
+        val bilinen = KANALLAR.entries.firstOrNull { KanalHafizasi.anahtar(it.key) == a }?.value
+        return if (bilinen != null) KanalHafizasi.anahtar(bilinen) else a
+    }
+
+    /**
+     * Yerelde yapılan iş ile modelin istediği iş AYNI mı? ("ATV'yi aç… yok, TRT 1'i aç": yerel ATV, model TRT 1 → farklı.)
+     * Yalnız AÇIKÇA farklı olanlar farklı sayılır; belirsizler (ör. yerel "azalt", model "seviye 10") eskisi gibi aynı kabul
+     * edilir ki ses/kanal iki kez değişmesin.
+     */
+    fun ayniIstek(arac: String, yerel: JSONObject, model: JSONObject): Boolean = when (arac) {
+        "kanal_ac" -> model.optString("kanal").isBlank() || kanalKimligi(yerel.optString("kanal")) == kanalKimligi(model.optString("kanal"))
+        "kaynak_degistir" -> {
+            fun giris(a: JSONObject) = Uygulamalar.normal(a.optString("kaynak")).replace(" ", "")
+            giris(model).isEmpty() || giris(yerel) == giris(model)
+        }
+        "kanal_degistir" -> model.optString("yon").isBlank() || yerel.optString("yon") == model.optString("yon")
+        "medya" -> !(yerel.optString("islem") to model.optString("islem")).let { (y, m) ->
+            (y == "duraklat" && m == "oynat") || (y == "oynat" && m in setOf("duraklat", "durdur")) ||
+                (y == "ileri_sar" && m == "geri_sar") || (y == "geri_sar" && m == "ileri_sar")
+        }
+        "ses" -> {
+            val y = yerel.optString("islem")
+            val m = model.optString("islem")
+            val kesin = setOf("seviye", "ayarla")
+            when {
+                y in kesin && m in kesin -> yerel.optInt("seviye") == model.optInt("seviye")
+                y == "artir" -> m != "azalt" && m != "sessiz"
+                y == "azalt" -> m != "artir" && m != "sessiz"
+                y == "sessiz" -> m != "artir" && m != "sesi_ac"
+                else -> true
+            }
+        }
+        else -> true
     }
 
     /** "Maç sonuçlarını aç / canlı skoru göster": beIN canlı skor sayfası TV tarayıcısında, Gemini beklenmeden. */
@@ -104,8 +145,16 @@ object HizliKomut {
         KanalHafizasi.kayitCumlesi(metin)?.let { (ad, no) ->
             return Komut("kanal_kaydet", JSONObject().put("kanal", ad).put("numara", no))
         }
-        val n = sadelestir(metin)
+        val ham = sadelestir(metin)
+        // "şimdi sesi kıs", "tamam Jülide ATV'yi aç" → dolgu (ve arkasındaki hitap) atılır
+        val n = ham.replace(DOLGU, "").replace(HITAP, "").replace(DOLGU, "").trim()
         if (n.isEmpty() || n.length > 40) return null
+        val k = kalip(n) ?: return null
+        // "tamam oynat" Jülide'nin sorusuna cevap olabilir (hangi içerik?) → medya komutunda dolgu varsa Gemini karar versin
+        return if (k.arac == "medya" && n != ham) null else k
+    }
+
+    private fun kalip(n: String): Komut? {
         if (KANAL_LISTESI.matches(n)) return Komut("kanal_listesi", JSONObject().put("islem", "goster"))
         if (MAC_SONUCLARI.matches(n)) return Komut("url_ac", JSONObject().put("url", CANLI_SKOR_ADRESI))
 

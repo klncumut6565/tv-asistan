@@ -1,5 +1,6 @@
 package com.siam.tvasistan
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -51,6 +52,51 @@ class HizliKomutTest {
         assertEquals("medya islem=duraklat", k("Videoyu durdur"))
         assertEquals("medya islem=oynat", k("oynat"))
         assertEquals("medya islem=ileri_sar", k("biraz ileri sar"))
+    }
+
+    @Test fun dogalKonusma() {
+        for (m in listOf("şimdi sesi biraz azalt", "eee sesi kıs", "sesi kısar mısın", "sesi azaltır mısın", "tamam sesi kıs", "Tamam Jülide sesi kıs"))
+            assertEquals(m, "ses islem=azalt,seviye=2", k(m))
+        assertEquals("ses islem=artir,seviye=2", k("bir de sesi artır"))
+        assertEquals("kanal_ac kanal=TRT 1", k("ııı TRT 1'i aç"))
+        assertEquals("medya islem=duraklat", k("videoyu durdurur musun"))
+        for (m in listOf("HDMI 2'yi aç", "HDMI 2'yi açar mısın", "şimdi HDMI ikiyi aç")) assertEquals(m, "kaynak_degistir kaynak=HDMI 2", k(m))
+        assertEquals("kaynak_degistir kaynak=HDMI 1", k("HDMI 1'i aç"))
+        assertEquals("kaynak_degistir kaynak=HDMI 3", k("HDMI 3'ü aç"))
+        assertEquals("kaynak_degistir kaynak=HDMI 4", k("HDMI dörde geç"))
+    }
+
+    /** Düzeltme, onay ve belirsiz sözler dolgu atılsa da Gemini'ye kalmalı. */
+    @Test fun dolguluAmaGeminiye() {
+        for (m in listOf(
+            "ATV'yi aç yok TRT 1'i aç", "yok ATV'yi aç", "tamam", "tamam oynat", "tamam kapat", "şimdi sesi aç", "tamam dur",
+            "şimdi televizyonu kapat", "sesi kısma", "sesi kısmaz mısın", "şimdi ne var",
+        )) assertNull(m, k(m))
+    }
+
+    private fun ayni(arac: String, y: String, m: String) = HizliKomut.ayniIstek(arac, JSONObject(y), JSONObject(m))
+
+    /** "ATV'yi aç… yok, TRT 1'i aç": modelin ikinci isteği "zaten yapıldı" diye yutulmamalı. */
+    @Test fun farkliIstekYutulmaz() {
+        assertEquals(false, ayni("kanal_ac", """{"kanal":"ATV"}""", """{"kanal":"TRT 1"}"""))
+        assertEquals(false, ayni("kaynak_degistir", """{"kaynak":"HDMI 1"}""", """{"kaynak":"HDMI 2"}"""))
+        assertEquals(false, ayni("kanal_degistir", """{"yon":"sonraki","adet":1}""", """{"yon":"onceki"}"""))
+        assertEquals(false, ayni("ses", """{"islem":"azalt","seviye":2}""", """{"islem":"artir"}"""))
+        assertEquals(false, ayni("ses", """{"islem":"seviye","seviye":17}""", """{"islem":"seviye","seviye":12}"""))
+        assertEquals(false, ayni("medya", """{"islem":"duraklat"}""", """{"islem":"oynat"}"""))
+    }
+
+    /** Aynı iş farklı yazımla gelirse İKİNCİ KEZ çalışmamalı. */
+    @Test fun ayniIstekTekrarlanmaz() {
+        assertEquals(true, ayni("kanal_ac", """{"kanal":"Show TV"}""", """{"kanal":"show"}"""))
+        assertEquals(true, ayni("kanal_ac", """{"kanal":"NOW"}""", """{"kanal":"Fox TV"}"""))
+        assertEquals(true, ayni("kanal_ac", """{"kanal":"TRT 1"}""", """{"kanal":"TRT1"}"""))
+        assertEquals(true, ayni("kaynak_degistir", """{"kaynak":"HDMI 2"}""", """{"kaynak":"hdmi2"}"""))
+        assertEquals(true, ayni("kanal_degistir", """{"yon":"sonraki","adet":1}""", """{"yon":"sonraki"}"""))
+        assertEquals(true, ayni("ses", """{"islem":"azalt","seviye":2}""", """{"islem":"azalt","seviye":1}"""))
+        assertEquals(true, ayni("ses", """{"islem":"azalt","seviye":2}""", """{"islem":"ayarla","seviye":20}"""))
+        assertEquals(true, ayni("ses", """{"islem":"seviye","seviye":17}""", """{"islem":"ayarla","seviye":17}"""))
+        assertEquals(true, ayni("medya", """{"islem":"duraklat"}""", """{"islem":"durdur"}"""))
     }
 
     /** Bunlar Gemini'ye kalmalı: olumsuz, soru, belirsiz ya da uygulama adı. */

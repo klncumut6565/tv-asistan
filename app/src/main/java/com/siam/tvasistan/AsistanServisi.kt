@@ -177,6 +177,8 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
     private var oncekiCaliyor = false
     @Volatile private var sonCalma = 0L
     @Volatile private var yenidenBaglaniyor = false
+    /** Yeniden bağlanma sürerken eldeki oturum tutamacı: ilk deneme başarısız olsa da sohbet bağlamı kaybolmaz. */
+    private var bekleyenTutamac: String? = null
     private var yenidenDenemeler = 0
     private var tusInisZamani = 0L
     private var uyari: Uzak.Yapilandirma? = null
@@ -1010,7 +1012,8 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
         }
         yenidenBaglaniyor = true
         val eski = live
-        val tutamac = eski?.tutamac
+        val tutamac = eski?.tutamac ?: bekleyenTutamac
+        bekleyenTutamac = tutamac
         live = null
         eski?.kapat()
         oynatici?.temizle("Gemini bağlantısı yeniden kuruluyor")
@@ -1029,6 +1032,7 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
                     val t = GeminiLive(this@AsistanServisi)
                     withContext(Dispatchers.IO) { t.baglan(ayarlar.geminiAnahtari, y, talimat, araclar.bildirimler()) }
                     live = t
+                    bekleyenTutamac = null
                     return@launch
                 }
                 if (durum != Durum.DINLIYOR) {
@@ -1036,6 +1040,7 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
                     return@launch
                 }
                 live = l
+                bekleyenTutamac = null
             } catch (e: Exception) {
                 Log.w(ETIKET, "Yeniden bağlanılamadı: ${e.message}")
                 yenidenBaglaniyor = false
@@ -1072,6 +1077,7 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
         if (oncekiDurum != Durum.BOSTA) telefon?.halGonder(false, false)
         durum = Durum.BOSTA
         yenidenBaglaniyor = false
+        bekleyenTutamac = null
         mikrofon?.durdur()
         mikrofon = null
         uyandirma?.durdur()
@@ -1314,7 +1320,7 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
             Log.w(ETIKET, "TANI araç tekrarı engellendi: $ad ${AracKorumasi.normal(args)}")
             return it
         }
-        hizli.modelCagrisi(ad)?.let {
+        hizli.modelCagrisi(ad, args)?.let {
             sonEtkinlik = SystemClock.elapsedRealtime()
             return it
         }

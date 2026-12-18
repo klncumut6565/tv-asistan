@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit
  *
  * Güvenlik:
  *  - Model bu turda bir araç çağırdıysa yerel yol hiç devreye girmez (çift işlem yok).
+ *  - Model AÇIKÇA farklı bir iş istiyorsa ("ATV'yi aç… yok, TRT 1'i aç") yerel sonuç verilmez; modelin isteği çalışır.
  *  - Yerel iş hata dönerse saklanmaz; model normal yoldan dener.
  *  - Saklanan sonuç [GECERLILIK_MS] sonra ya da yeni kullanıcı turunda silinir.
  */
@@ -34,7 +35,7 @@ class HizliYol(
         private const val YEREL_BEKLEME_MS = 6_000L
     }
 
-    private class Kayit(val arac: String, val zaman: Long) {
+    private class Kayit(val arac: String, val args: JSONObject, val zaman: Long) {
         val bitti = CountDownLatch(1)
         @Volatile var sonuc: JSONObject? = null
     }
@@ -81,7 +82,7 @@ class HizliYol(
             if (turdaModelAraciGeldi || turdaYerelCalisti) return
             val k = HizliKomut.coz(sonMetin) ?: return
             turdaYerelCalisti = true
-            val y = Kayit(k.arac, SystemClock.elapsedRealtime())
+            val y = Kayit(k.arac, k.args, SystemClock.elapsedRealtime())
             kayitlar.addLast(y)
             k to y
         }
@@ -101,15 +102,22 @@ class HizliYol(
      * Model bir araç çağırdı. Aynı iş yerelde yapıldıysa (ya da yapılıyorsa) onun sonucu döner,
      * araç tekrar çalıştırılmaz. null → normal çalıştır.
      */
-    fun modelCagrisi(arac: String): JSONObject? {
+    fun modelCagrisi(arac: String, args: JSONObject): JSONObject? {
         val kayit: Kayit = synchronized(kilit) {
             turdaModelAraciGeldi = true
             ana.removeCallbacks(denetle)
             val simdi = SystemClock.elapsedRealtime()
             kayitlar.removeAll { simdi - it.zaman > GECERLILIK_MS }
-            kayitlar.firstOrNull { it.arac == arac } ?: return null
+            val adaylar = kayitlar.filter { it.arac == arac }
+            adaylar.firstOrNull { HizliKomut.ayniIstek(arac, it.args, args) } ?: adaylar.lastOrNull() ?: return null
         }
+        // Farklı istekte de yerel işin bitmesi beklenir: yoksa geç biten eski iş, yeni isteğin üstüne yazabilir
         if (!kayit.bitti.await(YEREL_BEKLEME_MS, TimeUnit.MILLISECONDS)) return null
+        if (!HizliKomut.ayniIstek(arac, kayit.args, args)) {
+            synchronized(kilit) { kayitlar.removeAll { it.arac == arac } }
+            Log.i(ETIKET, "TANI hızlı yol: model FARKLI istek gönderdi ($arac ${kayit.args} → $args), çalıştırılıyor")
+            return null
+        }
         synchronized(kilit) {
             val r = kayit.sonuc ?: return null      // yerelde hata oldu → model normal denesin
             if (!kayitlar.remove(kayit)) return null // başka çağrı zaten kullandı
