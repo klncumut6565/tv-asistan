@@ -541,12 +541,16 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         // basılır ve her basıştan sonra odak (önce/sonra kare farkı) ölçülür: odak klavyeden (sol) çıkınca durulur.
         try { klavyedenSagaCik() } catch (e: Exception) { Log.w("TvAsistan", "TANI prime: SAĞ tuşları gönderilemedi: ${e.message}") }
         // numarali=false: Prime kartları resim; erişilebilirlik listesinde yalnız yazılı öneriler var, model onları seçiyordu
-        val g = gorselGezgin.yurut(hedef, 14, numarali = false)
+        val primeBas = SystemClock.elapsedRealtime()
+        val g = gorselGezgin.yurut(hedef, 14, numarali = false, aranan = ad)
         if (gorselGezgin.iptalEdildi) return hata(GorselGezgin.IPTAL_MESAJI)
         // Doğrulama: korumalı video oynarken ekran görüntüsü siyahtır (Prime önde) → görev bitti, geri/yeniden açma kilitlenir
         val siyah = ekranGoruntusu.bitmap(320)?.let { b -> EkranGoruntusu.siyahMi(b).also { b.recycle() } } == true
-        if (siyah) korumaliOynatmaMesaji()?.let { return tamam("DOĞRULANDI: '$ad' $gorunenAd'da açıldı. $it") }
-        Log.i("TvAsistan", "TANI prime: gezgin=${g.basarili} siyah=$siyah — ${g.mesaj.take(120)}")
+        if (siyah) korumaliOynatmaMesaji()?.let {
+            Log.i("TvAsistan", "TANI prime: gezgin=${g.basarili} siyah=true sure_ms=${SystemClock.elapsedRealtime() - primeBas} — oynatma başladı")
+            return tamam("DOĞRULANDI: '$ad' $gorunenAd'da açıldı. $it")
+        }
+        Log.i("TvAsistan", "TANI prime: gezgin=${g.basarili} siyah=$siyah sure_ms=${SystemClock.elapsedRealtime() - primeBas} — ${g.mesaj.take(120)}")
         if (g.dogrulanamadi) return dogrulanamadi("$gorunenAd'da '$ad'", g)
         return if (g.basarili) tamam("'$ad' $gorunenAd'da açıldı (ekranda doğrulandı: ${g.mesaj.take(160)}).")
         else hata("$gorunenAd'da '$ad' seçilip OYNATILAMADI: ${g.mesaj.take(200)}. Kullanıcıya açtım DEME; ne olduğunu kısaca söyle. " +
@@ -1415,6 +1419,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             ogeler = { gezginOgeleri() },
             profilTercihi = { ayar.youtubeProfili },
             uygulamaNotu = { uygulamaNotlari.istemMetni(s.aktifPaket) },
+            yaziOku = { b -> yaziTanima.oku(b).map { GorselGezgin.OcrSatir(it.metin, it.kutu.left, it.kutu.top, it.kutu.right, it.kutu.bottom) } },
         )
     }
 
@@ -1488,7 +1493,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
 
         // Oynat: ekrana bakarak filmin kendisini bul ve başlat
         val g = gorselGezgin.yurut("'${film.baslik}' (${film.yil}) FİLMİNİN KENDİSİNİ başlat (fragmanı değil): gerekirse arama sonuçlarından doğru filmi seç, " +
-            "sonra İzle/Oynat/Devam et düğmesine bas. Film oynamaya başlayınca bitti.", 10)
+            "sonra İzle/Oynat/Devam et düğmesine bas. Film oynamaya başlayınca bitti.", 10, aranan = film.baslik)
         Log.i("TvAsistan", "Film oynatma gezinmesi: basarili=${g.basarili} ${g.mesaj}")
         SystemClock.sleep(2500)
         val am = s.getSystemService(AudioManager::class.java)
