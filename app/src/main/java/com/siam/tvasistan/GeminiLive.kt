@@ -72,6 +72,12 @@ class GeminiLive(private val d: Dinleyici) {
         turBas = -1L; turSesMs = 0L; turParca = 0; gerekTampon = 0L; bosluk = 0; enUzunBosluk = 0L; turKesinti = 0
     }
 
+    // ---- TANI: araç sürerken kesinti/iptal/tekrar ölçümü. Davranışı DEĞİŞTİRMEZ; hatası araç akışını etkilemez.
+    private val aracIzleme = AracIzleme { SystemClock.elapsedRealtime() }
+
+    private inline fun aracTani(olc: () -> String?) {
+        try { olc()?.let { Log.i(ETIKET, "TANI arac [${modelEtiketi ?: "?"}]: $it") } } catch (e: Exception) { Log.w(ETIKET, "TANI arac: ölçüm hatası ${e.message}") }
+    }
 
     companion object {
         private const val ETIKET = "GeminiLive"
@@ -330,7 +336,12 @@ class GeminiLive(private val d: Dinleyici) {
             return
         }
 
+        j.optJSONObject("toolCallCancellation")?.optJSONArray("ids")?.let { l ->
+            aracTani { aracIzleme.iptal((0 until l.length()).map { l.optString(it) }) }
+        }
+
         val sc = j.optJSONObject("serverContent") ?: return
+        if (sc.optBoolean("interrupted")) aracTani { aracIzleme.kesildi() }
         if (sc.optBoolean("interrupted")) { turKesinti++; turOzeti(); d.kesildi() }
 
         val parcalar = sc.optJSONObject("modelTurn")?.optJSONArray("parts")
@@ -352,20 +363,26 @@ class GeminiLive(private val d: Dinleyici) {
     private fun aracCagrisi(tc: JSONObject) {
         val cagrilar = tc.optJSONArray("functionCalls") ?: return
         val hepsiBilgi = (0 until cagrilar.length()).all { cagrilar.optJSONObject(it)?.optString("name") in BILGI_ARACLARI }
+        for (i in 0 until cagrilar.length()) cagrilar.optJSONObject(i)?.let { c ->
+            aracTani { aracIzleme.geldi(c.optString("id"), c.optString("name"), c.optJSONObject("args") ?: JSONObject()) }
+        }
         (if (hepsiBilgi) bilgiYurutucu else aracYurutucu).execute {
             val yanitlar = JSONArray()
             for (i in 0 until cagrilar.length()) {
                 val c = cagrilar.optJSONObject(i) ?: continue
                 val ad = c.optString("name")
+                aracTani { aracIzleme.basladi(c.optString("id")); null }
                 val sonuc = try {
                     d.aracCagrisi(ad, c.optJSONObject("args") ?: JSONObject())
                 } catch (e: Exception) {
                     JSONObject().put("hata", e.message ?: e.toString())
                 }
+                aracTani { aracIzleme.bitti(c.optString("id")); null }
                 Log.i(ETIKET, "Araç: $ad (${if (sonuc.has("hata")) "hata" else "tamam"})")
                 yanitlar.put(JSONObject().put("id", c.optString("id")).put("name", ad).put("response", sonuc))
             }
             ws?.send(JSONObject().put("toolResponse", JSONObject().put("functionResponses", yanitlar)).toString())
+            for (i in 0 until yanitlar.length()) aracTani { aracIzleme.gonderildi(yanitlar.getJSONObject(i).optString("id")) }
         }
     }
 
