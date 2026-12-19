@@ -198,6 +198,13 @@ object FutbolApi {
         return liste.filter { m -> p.all { esles(it, m.ev) || esles(it, m.dep) } }
     }
 
+    /** BİTMİŞ en yeni maç: [takim]'da iki takım varsa aralarındaki. Canlı, ertelenen ve başlamamış maçlar sayılmaz. */
+    fun sonMac(liste: List<Mac>, takim: String): Mac? {
+        val p = takimParcalari(takim)
+        return liste.filter { m -> durumTuru(m.kisa) == "bitti" && (p.size < 2 || p.all { esles(it, m.ev) || esles(it, m.dep) }) }
+            .maxByOrNull { it.tarih }
+    }
+
     /** Öncelikli ligler (ID varsayılmaz, ad/ülke ile): Türkiye, UEFA kupaları, büyük uluslararası turnuvalar. */
     private val ULUSLARARASI = listOf("champions league", "europa league", "conference league", "world cup", "euro championship",
         "nations league", "copa america", "africa cup")
@@ -283,7 +290,7 @@ object FutbolApi {
     fun kalanIstek(): Int? = kalan?.second
 
     /**
-     * Aracın tek girişi (ağ iş parçacığında). kapsam: canli | bugun | siradaki. takim boş olabilir (liste).
+     * Aracın tek girişi (ağ iş parçacığında). kapsam: canli | bugun | siradaki | son. takim boş olabilir (liste).
      * Dönüş ya API verisi (kaynak=API-Football) ya da yedek_gerekli=true + neden (Araclar internet aramasına düşer).
      */
     fun sorgula(anahtar: String, kapsam: String, takim: String, simdi: Long = System.currentTimeMillis()): JSONObject {
@@ -294,13 +301,27 @@ object FutbolApi {
             .put("veri_saati", java.time.Instant.ofEpochMilli(simdi - yas).atZone(IST).toLocalTime().toString().take(5))
             .put("veri_yasi_sn", yas / 1000).put("maclar", JSONArray(ozetler)).put("not", not)
 
-        if (kapsam == "siradaki") {
+        fun ayrinti(m: Mac): Mac {
+            if (m.olaylar != null || durumTuru(m.kisa) == "baslamadi") return m
+            val (j, _) = istek(anahtar, "/fixtures?id=${m.id}$tz", 45_000L, simdi)
+            return if (hataTuru(j) == null) maclar(j!!).firstOrNull() ?: m else m
+        }
+
+        if (kapsam == "siradaki" || kapsam == "son") {
             val p = takimParcalari(takim).firstOrNull() ?: return yedek("takim_yok", "hangi takımın maçı sorulduğu belli değil")
             val (tj, _) = istek(anahtar, "/teams?search=" + java.net.URLEncoder.encode(takimAnahtari(p), "UTF-8"), 86_400_000L, simdi)
             hataTuru(tj)?.let { return yedek(it.first, it.second) }
             val tr = tj!!.optJSONArray("response") ?: JSONArray()
             val id = (0 until tr.length()).mapNotNull { tr.optJSONObject(it)?.optJSONObject("team") }
                 .firstOrNull { esles(p, it.optString("name")) }?.optLong("id") ?: return yedek("takim_bulunamadi", "API'de '$p' takımı bulunamadı")
+            if (kapsam == "son") {
+                // Ücretsiz plan "last" parametresine izin vermeyebilir → plan_kisiti → internet araması (Araclar)
+                val (sj, sYas) = istek(anahtar, "/fixtures?team=$id&last=5$tz", 600_000L, simdi)
+                hataTuru(sj)?.let { return yedek(it.first, it.second) }
+                val m = sonMac(maclar(sj!!), takim) ?: return yedek("mac_bulunamadi", "API'de '$takim' için bitmiş maç yok")
+                return sonuc(listOf(macOzeti(ayrinti(m), true).put("tarih", m.tarih.take(10))), sYas,
+                    "Takımın BİTMİŞ son maçı; tarihini de söyle. Golcü bilgisi yoksa uydurma.")
+            }
             val (fj, yas) = istek(anahtar, "/fixtures?team=$id&next=1$tz", 600_000L, simdi)
             hataTuru(fj)?.let { return yedek(it.first, it.second) }
             val m = maclar(fj!!).firstOrNull() ?: return yedek("mac_bulunamadi", "API'de '$p' için sıradaki maç yok")
@@ -312,11 +333,6 @@ object FutbolApi {
             val (j, yas) = istek(anahtar, "/fixtures?live=all$tz", 45_000L, simdi)
             val h = hataTuru(j)
             return (if (h == null) maclar(j!!) else null) to (yas to h)
-        }
-        fun ayrinti(m: Mac): Mac {
-            if (m.olaylar != null || durumTuru(m.kisa) == "baslamadi") return m
-            val (j, _) = istek(anahtar, "/fixtures?id=${m.id}$tz", 45_000L, simdi)
-            return if (hataTuru(j) == null) maclar(j!!).firstOrNull() ?: m else m
         }
 
         if (kapsam != "bugun" && takim.isNotBlank()) {

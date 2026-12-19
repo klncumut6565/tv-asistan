@@ -97,6 +97,20 @@ class FutbolApiTest {
         assertTrue(FutbolApi.macBul(FutbolApi.maclar(canliAyrinti), "Amedspor - Galatasaray").isEmpty())
     }
 
+    @Test fun sonMacYalnizBitenlerdenEnYenisi() {
+        fun m(id: Long, ev: String, dep: String, durum: String, tarih: String) = FutbolApi.Mac(id, "La Liga", "Spain", ev, dep, 2, 1, durum, 90, null, tarih, null)
+        val l = listOf(
+            m(1, "Real Madrid", "Sevilla", "FT", "2026-12-12T21:00:00+03:00"),
+            m(2, "Getafe", "Real Madrid", "FT", "2026-12-05T21:00:00+03:00"),
+            m(3, "Real Madrid", "Valencia", "NS", "2026-12-20T21:00:00+03:00"),
+            m(4, "Real Madrid", "Betis", "PST", "2026-12-16T21:00:00+03:00"),
+            m(5, "Real Madrid", "Girona", "2H", "2026-12-17T21:00:00+03:00"))
+        assertEquals(1L, FutbolApi.sonMac(l, "Real Madrid")!!.id)
+        assertEquals(2L, FutbolApi.sonMac(l, "Real Madrid - Getafe")!!.id)
+        assertNull(FutbolApi.sonMac(l, "Real Madrid - Barcelona"))
+        assertNull(FutbolApi.sonMac(emptyList(), "Real Madrid"))
+    }
+
     @Test fun olayVerisiYoksaUydurulmaz() {
         val m = FutbolApi.maclar(canli).first()   // canli örneğinde "events" alanı yok
         val o = FutbolApi.macOzeti(m, true)
