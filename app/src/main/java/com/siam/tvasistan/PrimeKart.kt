@@ -63,7 +63,7 @@ object PrimeKart {
     private fun sade(s: String) = s.lowercase(java.util.Locale("tr"))
         .replace('ı', 'i').replace('ş', 's').replace('ğ', 'g').replace('ü', 'u').replace('ö', 'o').replace('ç', 'c')
 
-    private val OYNAT = Regex("\\b(oynat|izle|baslat)")
+    private val OYNAT = Regex("\\b(oynat|izle(?!me)|baslat)")
     private val TIRNAKLI = Regex("[\"“”«‘'’]([^\"“”»‘’']{2,80})[\"“”»’'](?=\\s|$|[,.])")
     private val PLATFORM = Regex("^(amazon\\s+)?prime(\\s+video)?(['’]?[a-zçğıöşü]{1,4})?\\s+", RegexOption.IGNORE_CASE)
     private val BITIS = Regex("['’]|\\s+(adlı|isimli|film|dizi|bul|ara|aç|ac|oynat|izle|başlat|baslat|seç|sec)", RegexOption.IGNORE_CASE)
