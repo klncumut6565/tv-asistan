@@ -104,7 +104,7 @@ GÖREVİN: kullanıcının sesli komutlarını araçlarla TV'de gerçekten uygul
 - TARAYICIDA ARAMA: Sonuç listesi gelince ilk 3-5 sonucu site adıyla kısaca oku ve hangisini açacağını sor; siteyi SEN seçme. "İkincisini aç" → tarayici(islem=sonucu_ac, sira=2); "sonuçlar neler" → tarayici(islem=sonuclari_listele); "sonraki/önceki sonuç" → tarayici(islem=sonraki_sonuc/onceki_sonuc); "bunu aç" → tarayici(islem=secili_sonucu_ac). Bu sayfada ekran(islem=tikla) kullanma. Açılan sayfada "oynat / filmi başlat" → tarayici(islem=sayfada_oynat), gerekirse tarayici(islem=tam_ekran). "Sayfayı büyüt/küçült" → tarayici(islem=buyut/kucult). Belirli web adresi → tarayici(islem=adres_ac).
 - MAÇ SONUÇLARI / CANLI SKOR sayfasını AÇ/GÖSTER denince → tarayici(islem=adres_ac, url=${HizliKomut.CANLI_SKOR_ADRESI}). Soru ("kaç kaç", "hangi maçlar var", "sonucu ne") ise sayfa AÇMA, bilgi ile sesli cevapla.
 - İMLEÇ: "İmleci göster", "sağa götür", "biraz aşağı", "şuna tıkla" (tarayıcıda) → imlec. İmleç taşındıktan sonra altındaki öğeyi kısaca söyle; tıklamadan önce emin değilsen sor.
-- GENEL GÖREV: Bir uygulamada birkaç adım gereken iş (profil seçimi, menüde bir yere girme, ekrandaki bir şeyi bulup açma) ve icerik/kanal/ses gibi araçlar bunu yapmıyorsa → gorev(hedef, uygulama). icerik başarısız olduysa (ödeme, giriş, profil sorusu ya da kullanıcı durdurması nedeniyle DEĞİLSE) aynı iş için BİR kez gorev ile dene. "Profil seçimi gerekiyor" dönerse kullanıcıya hangi profil olduğunu sor, hafiza(islem=youtube_profili) ile kaydet, sonra tekrar çağır.
+- GENEL GÖREV: Bir uygulamada birkaç adım gereken iş (profil seçimi, menüde bir yere girme, ekrandaki bir şeyi bulup açma) ve icerik/kanal/ses gibi araçlar bunu yapmıyorsa → gorev(hedef, uygulama). icerik başarısız olduysa (ödeme, giriş, profil sorusu ya da kullanıcı durdurması nedeniyle DEĞİLSE) aynı iş için BİR kez gorev ile dene. "Profil seçimi gerekiyor" dönerse kullanıcıya hangi profil olduğunu sor, hafiza(YouTube için islem=youtube_profili, Prime için islem=prime_profili) ile kaydet, sonra tekrar çağır.
 - EKRAN: Ekranda gezinme → ekran(islem=oku) ile bak, sonra tikla, tus, kaydir. Yazıları okunamayan ekranlarda (Prime Video, TOD) oku yerel yazı tanıma kullanır ([odakta] = seçili öğe) ve yön tuşu sonucu ODAK bilgisi verir; "GÖRÜNÜR DEĞİŞİKLİK OLMADI" dönerse aynı tuşa üst üste basma. Bunlar yetmezse ekran(islem=bak): ekranı görürsün; kota harcar, her tuştan sonra değil birkaç adımda bir bak. Kullanıcı bir yeri işaret ederse ("şuraya", "şu düğme") ya da tikla bulamazsa ekran(islem=numaralari_goster); YALNIZ sonuç "DOĞRULANDI" ise "Numaraları gösterdim, hangisi?" diye sor, numara söyleyince ekran(islem=numaraya_tikla). "Buna tıkla", "seçili olana bas" → ekran(islem=tus, tus=tamam). "Aşağı kaydır" → ekran(islem=kaydir) ("biraz" = 1, "biraz daha" = 2, "çok" = 5). Ekranda olmayan bir şeyi uydurma.
 - KANALLAR (canlı yayın): "ATV'yi aç", "7. kanalı aç" → kanal(islem=ac). kanal numarayı bilmediğini söylerse "ATV kaçıncı kanalda?" diye sor, cevabı kanal(islem=kaydet) ile kaydet ve aç. "4. kanalda Show TV var", "ATV 4. kanalda" → HEMEN kanal(islem=kaydet), sonra "Tamam, Show TV 4. kanal olarak kaydedildi" de. "Kanal listesini göster" → kanal(islem=listeyi_goster) (liste ekranda görünür, yalnız kaç kanal olduğunu ve ilk birkaçını söyle); "listeyi kapat" → kanal(islem=listeyi_gizle). "Sonraki/önceki kanal" → kanal(islem=sonraki/onceki). Kanal adlarını uygulamayla KARIŞTIRMA (TOD uygulamadır; ATV, Show TV, Kanal D, Star, NOW, TV8, TRT kanaldır).
 - TV+ KUTUSU: "TV+'ı aç", "kutuya geç" → tv(islem=kaynak_degistir, kaynak="TV+"); TV+ uygulama DEĞİLDİR. Kutu açıkken kanal araçları ve rakamlar kutuya gider; kutunun kanal numaralarını kullanıcı öğretir → kanal(islem=kaydet). Kutu açıkken girişi TEKRAR değiştirme (her giriş değişimi sesi keser; kanal ve kısayol araçları gerekirse girişi kendisi açar). KUTU EKRANINI GÖREMEZSİN: kutudayken ekran(islem=oku/bak) kullanma, menüde ekran(islem=tus) ile gez. "Kutuda X'i aç" → kutu(islem=kisayol_calistir, ad=X); kısayol yoksa bir kez öğretmesini öner: kutu(islem=kayit_baslat), tarife göre tus bas, "kaydet" deyince kutu(islem=kaydet, ad=X). Diziyi doğrudan söylerse kaydet'e tuslar ile ver; diziye bir başlangıç adımı (önce geri ya da köşeye git) eklemeyi öner. "Antene dön" → tv(islem=kaynak_degistir, kaynak="TV").
@@ -205,6 +205,10 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             "youtube_profili" -> a.optString("ad").trim().let { ad ->
                 ayar.youtubeProfili = ad
                 tamam(if (ad.isEmpty()) "YouTube profil tercihi silindi; 'Kim izliyor?' ekranında YouTube'da ilk kişisel hesap seçilecek (Prime'da birden çok profil varsa kullanıcıya sorulacak)." else "YouTube'da '$ad' profili seçilecek (kaydedildi).")
+            }
+            "prime_profili" -> a.optString("ad").trim().let { ad ->
+                ayar.primeProfili = ad
+                tamam(if (ad.isEmpty()) "Prime profil tercihi silindi." else "Prime Video'da '$ad' profili seçilecek (kaydedildi; YouTube profili değişmedi).")
             }
             "web_ara" -> webAra(a.optString("sorgu"))
             "url_ac" -> urlAc(a.optString("url"))
@@ -501,7 +505,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
 
         // 0) Prime Video: ekranı resim olarak çizer, "Ara" düğmesi erişilebilirlikte görünmez → özel yol
         if (uyg.paket.contains("amazon", true) || Uygulamalar.normal(uyg.ad).contains("prime")) {
-            return primeAra(uyg.paket, uyg.ad, ad, ek)
+            return primeAra(uyg.paket, uyg.ad, ad, ek).also { sonPrimeArama = Uygulamalar.normal(ad); sonPrimeAramaMs = SystemClock.elapsedRealtime() }
         }
 
         // 1) Uygulama arama niyetini destekliyorsa doğrudan
@@ -527,22 +531,121 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
      * klavyeden çıkar, doğru kartı seçer, İzle'ye basar; korumalı video oynayınca ekran siyaha döner → görev bitti.
      */
     private fun primeSecVeOynat(ad: String, gorunenAd: String, ek: String): JSONObject {
+        Log.i("TvAsistan", "TANI prime: '$ad' arandı, kart seçiliyor")
+        val kartBas = SystemClock.elapsedRealtime()
+        val kart = try { primeKartiAc(ad) } catch (e: Exception) { Log.w("TvAsistan", "TANI prime kart: ${e.message}"); KartSonuc.OLMADI }
+        Log.i("TvAsistan", "TANI prime kart: sonuç=$kart sure_ms=${SystemClock.elapsedRealtime() - kartBas}")
+        if (gorselGezgin.iptalEdildi) return hata(GorselGezgin.IPTAL_MESAJI)
+        if (kart == KartSonuc.UCRETLI) return hata("'$ad' $gorunenAd'da yalnız ÜCRETLİ (kirala/satın al) görünüyor, abonelikle izlenemiyor; açılmadı. " +
+            "Kullanıcıya bunu söyle; satın almayı ÖNERME.$ek$ACILMADI")
+        if (kart == KartSonuc.ACILDI) return primeOynat(gorunenAd, ad, ek,
+            "$gorunenAd uygulamasındasın; '$ad' kartına basıldı, DETAY sayfası açılmış olmalı. HEDEF: '$ad' yapımını OYNAT. 'İzle / Oynat / Şimdi izle / " +
+                "Devam et / Baştan izle' düğmesine odaklan ve tamam bas. 'Fragman' OYNATMA değildir. 'Kirala / Satın al / Abone ol / Kanal ekle' " +
+                "düğmelerine BASMA (yalnız onlar varsa olmuyor de). Detaydaki ad '$ad' ile uyuşmuyorsa olmuyor de. Ekran tamamen SİYAHA dönerse " +
+                "korumalı video oynuyor demektir: bitti.", 8)
+        // Kart yolu olmadı: eski yöntem (adım adım ekran gezinme)
         val hedef = "$gorunenAd uygulamasındasın; '$ad' araması yapıldı. HEDEF: '$ad' FİLMİNİ aç ve OYNAT. KURALLAR: " +
             "Prime arama ekranı: ekran KLAVYESİ SOLDA, sonuç kartları SAĞDA ızgara halinde. Odak klavyedeyse (harf çerçeveli) " +
             "SAĞ tuşuyla çık (aşağı tuşu klavyenin içinde kalır); klavyedeyken tamam'a ASLA basma (harf yazar, aramayı bozar). DİKKAT: arama kutusunun altında/üstünde YALNIZ YAZIDAN oluşan arama ÖNERİSİ satırları olur (ör. '$ad', " +
             "'$ad 2049'); bunlar KART DEĞİLDİR, tamam'a basmak aramayı yeniler: onları SEÇME, üzerlerinden aşağı geç. " +
             "Film kartları AFİŞ/RESİM içeren dikdörtgenlerdir; afişli kartların satırına in. Adı/yılı/afişi '$ad' ile uyuşan FİLM kartını seç " +
-            "(fragman, 'ekstra', başka film/dizi değil), tamam ile detay sayfasını aç, sonra 'İzle / Oynat / Şimdi izle / Devam et' düğmesine " +
+            "(fragman, 'ekstra', başka film/dizi değil; köşesinde 'prime' logosu olanı seç, SARI ÇANTA simgeli kart ücretlidir, SEÇME), tamam ile detay sayfasını aç, sonra 'İzle / Oynat / Şimdi izle / Devam et' düğmesine " +
             "tamam bas. 'Kirala / Satın al / Abone ol / Kanal ekle' düğmelerine BASMA (öyle ise olmuyor de). " +
             "Ekran tamamen SİYAHA dönerse korumalı video oynuyor demektir: bitti."
-        Log.i("TvAsistan", "TANI prime: '$ad' arandı, görsel gezgin sonucu seçip oynatıyor")
+        Log.i("TvAsistan", "TANI prime: kart yolu olmadı, görsel gezgin sonucu seçip oynatıyor")
         // Klavyeden çıkışı modele bırakma (11.12.2026 fotoğrafı: odak 'ç' harfinde kaldı, model tamam'a basıp 'Sırtıb' yazdı).
         // Eskiden körlemesine 7×SAĞ basılıyordu; fazla basış odağı sonuç ızgarasında yanlış karta taşıyabiliyordu. Şimdi SAĞ tek tek
         // basılır ve her basıştan sonra odak (önce/sonra kare farkı) ölçülür: odak klavyeden (sol) çıkınca durulur.
         try { klavyedenSagaCik() } catch (e: Exception) { Log.w("TvAsistan", "TANI prime: SAĞ tuşları gönderilemedi: ${e.message}") }
+        return primeOynat(gorunenAd, ad, ek, hedef, 14)
+    }
+
+    private enum class KartSonuc { ACILDI, UCRETLI, OLMADI }
+
+    /** Bu TV'de Prime fareyle (dokunma) tıklamayı kabul ediyor mu: null = denenmedi, false = ekran hiç tepki vermedi. */
+    @Volatile private var primeDokunma: Boolean? = null
+
+    /** İki kare arasındaki odak: kutu (ekran oranı) ve değişen oran. */
+    private fun primeOdak(once: android.graphics.Bitmap, sonra: android.graphics.Bitmap): Pair<OdakBulucu.Sonuc, PrimeKart.Kutu?> {
+        val g = GorselGezgin.IZGARA_G; val y = GorselGezgin.IZGARA_Y
+        val r = OdakBulucu.bul(EkranGoruntusu.parlaklikIzgarasi(once, g, y), EkranGoruntusu.parlaklikIzgarasi(sonra, g, y), g, y)
+        val k = r.kutu?.takeIf { r.durum == OdakBulucu.Durum.BULUNDU }
+            ?.let { PrimeKart.Kutu(it.x0.toDouble() / g, it.y0.toDouble() / y, (it.x1 + 1.0) / g, (it.y1 + 1.0) / y) }?.takeIf { it.makul }
+        return r to k
+    }
+
+    /**
+     * Arama sayfasında doğru GÖRSELLİ kartı açar (bkz. PrimeKart). 1) Yapay zeka kartları listeler, kural seçer
+     * 2) fareyle tıklanır 3) tepki yoksa yön tuşları: her tuştan sonra odak yerelde ölçülür, tamam'dan ÖNCE odaktaki
+     * kart bir kez daha doğrulanır. Emin olunamazsa basılmaz (OLMADI → eski yöntem).
+     */
+    private fun primeKartiAc(ad: String): KartSonuc {
+        val (l, ust) = gorselGezgin.primeKartlari(ad, ilk = true) ?: return KartSonuc.OLMADI
+        val secim = PrimeKart.sec(l, ad, ust)
+        var hedef = secim.kart ?: return if (secim.yalnizUcretli) KartSonuc.UCRETLI else KartSonuc.OLMADI
+        Log.i("TvAsistan", "TANI prime kart: seçilen '${hedef.ad}' ${hedef.tur}/${hedef.erisim}")
+        val dm = s.resources.displayMetrics
+        var once = ekranGoruntusu.bitmap(640) ?: return KartSonuc.OLMADI
+        var odak: PrimeKart.Kutu? = null
+        try {
+            if (primeDokunma != false) {
+                val e = gezginEylemi(GorselGezgin.Eylem.Tikla((hedef.x * dm.widthPixels).toInt(), (hedef.y * dm.heightPixels).toInt()))
+                SystemClock.sleep(2000)
+                val sonra = ekranGoruntusu.bitmap(640) ?: return KartSonuc.OLMADI
+                val (r, k) = primeOdak(once, sonra)
+                once.recycle(); once = sonra
+                Log.i("TvAsistan", "TANI prime kart: fare → ${r.durum} değişen=${"%.2f".format(r.degisenOran)}${e?.let { " hata=$it" } ?: ""}")
+                if (r.durum == OdakBulucu.Durum.SAYFA_DEGISTI || r.degisenOran > 0.30) { primeDokunma = true; return KartSonuc.ACILDI }
+                if (r.durum == OdakBulucu.Durum.DEGISMEDI) primeDokunma = false
+                odak = k   // tıklama yalnız odağı taşımış olabilir
+            }
+            var dogrulama = 0
+            for (adim in 1..12) {
+                if (gorselGezgin.iptalEdildi) return KartSonuc.OLMADI
+                val o = odak
+                // Odak bilinmiyor: aşağı (önerilerden kartlara iner); klavyedeyse kutu solda çıkar, sonra SAĞ basılır
+                val tus = if (o == null) (if (adim % 3 == 0) "sag" else "asagi") else PrimeKart.yon(o, hedef.x, hedef.y)
+                if (tus == null) {
+                    if (++dogrulama > 3) return KartSonuc.OLMADI
+                    val (yl, yu) = gorselGezgin.primeKartlari(ad, ilk = false, odak = o) ?: return KartSonuc.OLMADI
+                    val sec = PrimeKart.sec(yl, ad, yu).kart ?: return KartSonuc.OLMADI
+                    hedef = sec
+                    if (sec.odakta || (o != null && o.icinde(sec.x, sec.y) && yl.none { it.odakta })) {
+                        if (!tekBas("tamam")) return KartSonuc.OLMADI
+                        SystemClock.sleep(2500)
+                        val sonra = ekranGoruntusu.bitmap(640) ?: return KartSonuc.OLMADI
+                        val (r, _) = primeOdak(once, sonra)
+                        once.recycle(); once = sonra
+                        Log.i("TvAsistan", "TANI prime kart: tamam → ${r.durum} değişen=${"%.2f".format(r.degisenOran)}")
+                        return if (r.durum == OdakBulucu.Durum.DEGISMEDI) KartSonuc.OLMADI else KartSonuc.ACILDI
+                    }
+                    // Ölçüm yanılmış: modelin gördüğü odaktan devam et
+                    odak = yl.firstOrNull { it.odakta }?.let { PrimeKart.Kutu(it.x - 0.09, it.y - 0.08, it.x + 0.09, it.y + 0.08) }
+                    continue
+                }
+                if (!tekBas(tus)) return KartSonuc.OLMADI
+                SystemClock.sleep(600)
+                val sonra = ekranGoruntusu.bitmap(640) ?: return KartSonuc.OLMADI
+                val (r, k) = primeOdak(once, sonra)
+                once.recycle(); once = sonra
+                Log.i("TvAsistan", "TANI prime kart #$adim: $tus → ${r.durum} değişen=${"%.2f".format(r.degisenOran)} odak=${k?.let { "%.2f,%.2f".format((it.x0 + it.x1) / 2, (it.y0 + it.y1) / 2) } ?: "-"}")
+                if (r.durum != OdakBulucu.Durum.DEGISMEDI) odak = k
+                // Sayfa kaydıysa kartların yeri değişti: yeniden bak
+                if (r.durum == OdakBulucu.Durum.SAYFA_DEGISTI || r.degisenOran > 0.20) {
+                    val (yl, yu) = gorselGezgin.primeKartlari(ad, ilk = false, odak = null) ?: return KartSonuc.OLMADI
+                    hedef = PrimeKart.sec(yl, ad, yu).kart ?: return KartSonuc.OLMADI
+                    odak = yl.firstOrNull { it.odakta }?.let { PrimeKart.Kutu(it.x - 0.09, it.y - 0.08, it.x + 0.09, it.y + 0.08) } ?: k
+                } else if (r.durum == OdakBulucu.Durum.DEGISMEDI && o != null) odak = null   // tuş işe yaramadı: odak sanılan yerde değil
+            }
+            return KartSonuc.OLMADI
+        } finally { try { once.recycle() } catch (_: Exception) {} }
+    }
+
+    /** Görsel gezginle oynatır ve sonucu doğrular (kart yolu ve eski yöntem için ortak). */
+    private fun primeOynat(gorunenAd: String, ad: String, ek: String, hedef: String, adim: Int): JSONObject {
         // numarali=false: Prime kartları resim; erişilebilirlik listesinde yalnız yazılı öneriler var, model onları seçiyordu
         val primeBas = SystemClock.elapsedRealtime()
-        val g = gorselGezgin.yurut(hedef, 14, numarali = false, aranan = ad)
+        val g = gorselGezgin.yurut(hedef, adim, numarali = false, aranan = ad)
         if (gorselGezgin.iptalEdildi) return hata(GorselGezgin.IPTAL_MESAJI)
         // Doğrulama: korumalı video oynarken ekran görüntüsü siyahtır (Prime önde) → görev bitti, geri/yeniden açma kilitlenir
         val siyah = ekranGoruntusu.bitmap(320)?.let { b -> EkranGoruntusu.siyahMi(b).also { b.recycle() } } == true
@@ -595,11 +698,11 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
     private fun primeProfilGec(gorunenAd: String): String? {
         primeProfilSecildi = false
         val profiller = gorselGezgin.profilEkrani(gorunenAd) ?: return null
-        val k = com.siam.tvasistan.arastirma.YouTubeSecici.profilKarari(profiller, ayar.youtubeProfili)
-        Log.i("TvAsistan", "TANI prime profil: görünen=$profiller tercih=${ayar.youtubeProfili.ifBlank { "-" }} seçilecek=${k.ad ?: "-"}")
+        val k = com.siam.tvasistan.arastirma.YouTubeSecici.profilKarari(profiller, ayar.primeProfili)
+        Log.i("TvAsistan", "TANI prime profil: görünen=$profiller tercih=${ayar.primeProfili.ifBlank { "-" }} seçilecek=${k.ad ?: "-"}")
         val ad = k.ad ?: return "$gorunenAd 'Kim izliyor?' profil ekranında" +
             (if (k.sorulacak.isNotEmpty()) "; profiller: ${k.sorulacak.joinToString()}." else "; profil adları okunamadı.") +
-            " Rastgele profil SEÇME: kullanıcıya hangisi olduğunu sor, cevabı youtube_profili(ad) ile kaydet (Prime için de kullanılır), " +
+            " Rastgele profil SEÇME: kullanıcıya hangisi olduğunu sor, cevabı prime_profili(ad) ile kaydet, " +
             "sonra aynı aramayı tekrar çağır.$ACILMADI"
         val g = gorselGezgin.yurut("$gorunenAd 'Kim izliyor?' ekranındasın: '$ad' profilini seç (odağı yön tuşlarıyla '$ad' üzerine getir, tamam). " +
             "Başka profile, Çocuklar'a ya da Profil ekle'ye BASMA. Profil seçilip ana sayfa gelince bitti.", 6, numarali = false)
@@ -609,6 +712,10 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         SystemClock.sleep(3000)
         return null
     }
+
+    /** Son doğrudan Prime aramasının bitişi (genel görev aynı filmi hemen yeniden aramasın; ekranda gezinmeyi denesin). */
+    @Volatile private var sonPrimeArama = ""
+    @Volatile private var sonPrimeAramaMs = 0L
 
     private fun primeAra(paket: String, gorunenAd: String, ad: String, ek: String): JSONObject {
         val q = enc(ad)
@@ -1415,7 +1522,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             uygula = { e -> gezginEylemi(e) },
             bildir = { m -> Log.i("TvAsistan", "Görsel gezinme: $m") },
             ogeler = { gezginOgeleri() },
-            profilTercihi = { ayar.youtubeProfili },
+            profilTercihi = { if (s.aktifPaket?.contains("amazon", true) == true) ayar.primeProfili else ayar.youtubeProfili },
             uygulamaNotu = { uygulamaNotlari.istemMetni(s.aktifPaket) },
             yaziOku = { b -> yaziTanima.oku(b).map { GorselGezgin.OcrSatir(it.metin, it.kutu.left, it.kutu.top, it.kutu.right, it.kutu.bottom) } },
         )
@@ -1548,6 +1655,13 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         val h = hedef.trim().take(200)
         if (h.isEmpty()) return hata("Hedef verilmedi.")
         if (ayar.kutuEtkin && canliTvOnde() && uygulama.isBlank()) return hata("TV+ kutusu ekranda: kutu görüntüsü korumalı, göremem. kutu_kisayol kullan.")
+        // Prime'da film/dizi açma isteği: önce doğrudan arama + kart seçimi; ekranda gezinme yalnız o başarısız olduysa (19.12.2026)
+        val primeHedef = if (uygulama.isBlank()) s.aktifPaket?.contains("amazon", true) == true else "prime" in Uygulamalar.normal(uygulama)
+        if (primeHedef) PrimeKart.filmAdi(h)?.let { ad ->
+            val yeniDenendi = Uygulamalar.normal(ad) == sonPrimeArama && SystemClock.elapsedRealtime() - sonPrimeAramaMs < 25_000L   // aynı komut içinde; kullanıcı komutu yinelerse yine doğrudan arama
+            Log.i("TvAsistan", "TANI genel görev: Prime film isteği '$ad' → ${if (yeniDenendi) "doğrudan arama az önce denendi, ekranda gezinme" else "doğrudan arama"}")
+            if (!yeniDenendi) return abonelikteAra(ad, "Prime Video")
+        }
         var uygAdi = aktifUygulamaAdi()
         if (uygulama.isNotBlank()) {
             val ac = uygulamaAc(uygulama)
