@@ -45,9 +45,9 @@ object AracTanimi {
                 P("fragman", "BOOLEAN", "true: filmin yerine resmî fragmanını aç (kullanıcı isterse ya da onaylarsa)"),
                 P("hemen_cal", "BOOLEAN", "Spotify'da: kullanıcı 'herhangi biri / fark etmez' dediyse true, en iyi eşleşmeyi çalar")
             ), listOf("sorgu")))
-        .put(fn("gorev", "GENEL GÖREV: bir uygulamada birkaç adım gereken iş (profil seçimi, menüde bir yere girme, ekrandaki bir öğeyi bulup açma). Uygulamayı açar, ekran görüntüsünü yapay zekaya göstererek adım adım ilerler ve sonucu ekranda doğrular. İçerik açmak için ÖNCE icerik kullan; icerik başarısız olduysa (ödeme, giriş, profil sorusu, kullanıcı durdurması dışında) bir kez bununla dene. Abonelik dışı ücretli platformda KULLANMA. Satın al/kirala/abone ol/ödeme/kaldır düğmelerine basmaz. 'profil seçimi gerekiyor' dönerse kullanıcıya sor, hafiza(youtube_profili) ile kaydet, tekrar çağır. Sonuç 'basarili' değilse açtım deme.",
-            listOf(P("hedef", "STRING", "Ulaşılacak sonuç, tek cümle (ör. 'Blade Runner filmini bul ve oynat', 'Ayarlar'da Wi-Fi'ye gir')"),
-                P("uygulama", "STRING", "Açılacak uygulama (ör. 'Prime Video'); uygulama zaten açıksa boş")), listOf("hedef")))
+        .put(fn("gorev", "GENEL GÖREV: bir uygulamada birkaç adım gereken iş (profil seçimi, menüde bir yere girme, ekrandaki bir öğeyi bulup açma). Uygulamayı açar, ekran görüntüsünü yapay zekaya göstererek adım adım ilerler ve sonucu ekranda doğrular. Film/dizi/video AÇMAK için BUNU DEĞİL icerik(sorgu, platform) kullan; yalnız icerik başarısız olduysa (ödeme, giriş, profil sorusu, kullanıcı durdurması dışında) bir kez bununla dene. Abonelik dışı ücretli platformda KULLANMA. Satın al/kirala/abone ol/ödeme/kaldır düğmelerine basmaz. 'profil seçimi gerekiyor' dönerse kullanıcıya sor, hafiza(youtube_profili ya da prime_profili) ile kaydet, tekrar çağır. Sonuç 'basarili' değilse açtım deme.",
+            listOf(P("hedef", "STRING", "Ulaşılacak sonuç, tek cümle (ör. 'İzleme listesini aç', 'Ayarlar'da Wi-Fi'ye gir')"),
+                P("uygulama", "STRING", "Açılacak uygulama (ör. 'Ayarlar'); uygulama zaten açıksa boş")), listOf("hedef")))
         .put(fn("ekran", "Ekranla doğrudan işlem. oku: ekrandaki yazılar/düğmeler ve açık uygulama (önce bunu kullan); bak: ekranın görüntüsünü sana gösterir (yalnız oku yetmezse, kota harcar); tikla: yazısı verilen öğeye tıklar; yaz: yazı alanına yazar; tus: kumanda tuşu (yön tuşunda odak bilgisi döner); kaydir: sayfayı kaydırır; numaralari_goster: tıklanabilir öğelere numara koyar (kullanıcı bir yeri işaret ederse ya da tikla bulamazsa); numaraya_tikla.",
             listOf(
                 P("islem", "STRING", "Ne yapılacak", listOf("oku", "bak", "tikla", "yaz", "tus", "kaydir", "numaralari_goster", "numaraya_tikla")),
@@ -124,13 +124,13 @@ object AracTanimi {
                 P("takim", "STRING", "mac: takım(lar), kullanıcının söylediği gibi (ör. 'Amedspor - Çorum FK', 'Galatasaray'); liste soruluyorsa boş"),
                 P("kapsam", "STRING", "mac: canli (şu an / kaç kaç / dakika / golcü), bugun (bugünkü maçlar), siradaki (takımın sonraki maçı)", listOf("canli", "bugun", "siradaki"))
             ), listOf("islem")))
-        .put(fn("hafiza", "Kalıcı bellek. hatirla: YALNIZ kullanıcı 'bunu hatırla / unutma / kaydet' derse ya da sen sorup EVET derse (kendiliğinden kayıt YOK; şifre, kimlik/kart no, sağlık bilgisi kaydedilmez); unut: kayıt siler ('hepsi' için önce emin misin diye sor); listele: kayıtlı bilgiler; youtube_profili: YouTube 'Kim izliyor?' ekranında seçilecek profili kaydeder (boş ad tercihi siler).",
+        .put(fn("hafiza", "Kalıcı bellek. hatirla: YALNIZ kullanıcı 'bunu hatırla / unutma / kaydet' derse ya da sen sorup EVET derse (kendiliğinden kayıt YOK; şifre, kimlik/kart no, sağlık bilgisi kaydedilmez); unut: kayıt siler ('hepsi' için önce emin misin diye sor); listele: kayıtlı bilgiler; youtube_profili / prime_profili: o uygulamanın 'Kim izliyor?' ekranında seçilecek profili kaydeder, ikisi AYRIDIR ('Prime profilim İbrahim' → prime_profili; boş ad tercihi siler).",
             listOf(
-                P("islem", "STRING", "Ne yapılacak", listOf("hatirla", "unut", "listele", "youtube_profili")),
+                P("islem", "STRING", "Ne yapılacak", listOf("hatirla", "unut", "listele", "youtube_profili", "prime_profili")),
                 P("bilgi", "STRING", "hatirla: kısa, kendi başına anlaşılır cümle"),
                 P("kategori", "STRING", "hatirla: tercih, kisi, cihaz, rutin ya da diger", listOf("tercih", "kisi", "cihaz", "rutin", "diger")),
                 P("aranan", "STRING", "unut: silinecek kaydın içinde geçen kelime(ler) ya da 'hepsi'"),
-                P("ad", "STRING", "youtube_profili: profil adı, ekranda göründüğü gibi")
+                P("ad", "STRING", "youtube_profili / prime_profili: profil adı, ekranda göründüğü gibi")
             ), listOf("islem")))
         .put(fn("sohbet", "Sohbetin kendisi. Normal sohbet için bu aracı ÇAĞIRMA; saka_ac YALNIZ kullanıcı açıkça 'şaka modunu aç', 'söylediklerimi tekrarla' ya da 'dediklerimi tekrar et' derse. kapat: sohbeti bitirir ve Jülide'yi kapatır (YALNIZ kullanıcı açıkça 'sohbeti kapat', 'Jülide kapan', 'görüşürüz' derse); saka_ac: ŞAKA modu (kullanıcının sözlerini aynen tekrar et); saka_kapat: normal moda dön.",
             listOf(P("islem", "STRING", "Ne yapılacak", listOf("kapat", "saka_ac", "saka_kapat"))), listOf("islem")))
@@ -196,6 +196,8 @@ object AracTanimi {
             ), listOf("ad")))
         .put(fn("icerik_ara", "TV'nin genel içerik araması (tüm uygulamalar). Film/dizi için KULLANMA; abonelikte_ara kullan.",
             listOf(P("sorgu", "STRING", "Aranacak film/dizi/kişi adı")), listOf("sorgu")))
+        .put(fn("prime_profili", "Prime Video 'Kim izliyor?' ekranında hangi profilin seçileceğini kaydeder (YouTube'dan ayrı). Boş ad: kayıtlı tercihi siler.",
+            listOf(P("ad", "STRING", "Profil adı, ekranda göründüğü gibi")), listOf("ad")))
         .put(fn("youtube_profili", "YouTube açılırken çıkan 'Kim izliyor?' ekranında hangi profilin seçileceğini kaydeder ('YouTube'da Umut profilini kullan', 'YouTube profilim Ayşe'). Boş ad: kayıtlı tercihi siler (YouTube'da ilk kişisel hesap seçilir). youtube_oynat 'hangi profil?' diye sorulmasını isterse kullanıcının cevabını bununla kaydet ve youtube_oynat'ı tekrar çağır.",
             listOf(P("ad", "STRING", "Profil adı, ekranda göründüğü gibi")), listOf("ad")))
         .put(fn("youtube_oynat", "YouTube'da istenen videoyu/şarkıyı DOĞRUDAN BAŞLATIR (arama sonuçlarını isteğe uygunluğa göre puanlar, en uygununu açar; uygun yoksa ekranda arayıp seçer). 'YouTube'da X'i aç/oynat/çal/izle', 'Tarkan'ın şarkısını aç' gibi isteklerde BUNU kullan. Sonuçtaki diğer videolar listesini (uygunluk sırasıyla) da döndürür; kullanıcı 'ikincisini aç' derse sira=2 ile tekrar çağır.",

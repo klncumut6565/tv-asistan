@@ -773,7 +773,12 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
                     l.kapat()
                     return@launch
                 }
-                val oy = Oynatici { panel.asistanSeviyesi(it) }
+                val sesYon = getSystemService(AudioManager::class.java)
+                val dusukSes = DusukSes({ sesYon.getStreamVolume(AudioManager.STREAM_MUSIC) }, { sesYon.isStreamMute(AudioManager.STREAM_MUSIC) }) { v ->
+                    sesYon.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0)
+                    Log.i(ETIKET, "TANI düşük ses: $v (en çok ${sesYon.getStreamMaxVolume(AudioManager.STREAM_MUSIC)})")
+                }
+                val oy = Oynatici(dusukSes) { panel.asistanSeviyesi(it) }
                 oynatici = oy
                 val kapi = SesKapisi(y.vadEsik, gonder = { live?.sesGonder(it) }, kapandi = { live?.sesAkisiBitti() })
                 val m = Mikrofon(y.yankiEngelle, hata = { mesaj -> ana.post { hataGoster(mesaj) } }) { pcm ->

@@ -159,6 +159,11 @@ class Ayarlar(ctx: Context) {
         get() = p.getString("youtube_profili", "") ?: ""
         set(v) = p.edit().putString("youtube_profili", v.take(60)).apply()
 
+    /** Prime Video "Kim izliyor?" profili (YouTube'dan ayrı). Hiç kaydedilmediyse eskisi gibi ortak kayda bakılır. */
+    var primeProfili: String
+        get() = p.getString("prime_profili", "").orEmpty().ifBlank { youtubeProfili }
+        set(v) = p.edit().putString("prime_profili", v.take(60)).apply()
+
     /** Duygu uyumu tercihi: -1 = uzaktan ayar, 0 = kapalı, 1 = açık. */
     var duyguTercihi: Int
         get() = p.getInt("duygu_tercihi", -1)

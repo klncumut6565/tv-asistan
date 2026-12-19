@@ -306,7 +306,7 @@ class Mikrofon(
 }
 
 /** Asistan sesi: 24 kHz mono 16-bit PCM akışı. */
-class Oynatici(private val seviye: ((Float) -> Unit)? = null) {
+class Oynatici(private val dusukSes: DusukSes? = null, private val seviye: ((Float) -> Unit)? = null) {
     private val kuyruk = LinkedBlockingQueue<ByteArray>()
     @Volatile private var acik = true
     /** Yazılan sesin tahmini bitiş anı (elapsedRealtime ms). */
@@ -383,12 +383,14 @@ class Oynatici(private val seviye: ((Float) -> Unit)? = null) {
                     if (bekleyen > 2400) Log.w("TvAsistanSes", "pause: tamponda ~${bekleyen / 24} ms çalınmamış ses vardı")
                     if (bekleyen > 2400 && turIcinde) kopma("erken duraklatma", "tamponda ~${bekleyen / 24} ms çalınmamış ses varken çalar durdu (tahmini)")
                     try { track.pause() } catch (_: Exception) {}
+                    dusukSes?.bitir()
                     oynuyor = false
                     turIcinde = false
                 }
                 continue
             }
             if (!oynuyor) {
+                dusukSes?.basla()
                 try { track.play() } catch (_: Exception) {}
                 oynuyor = true
             }
@@ -482,6 +484,7 @@ class Oynatici(private val seviye: ((Float) -> Unit)? = null) {
         acik = false
         kuyruk.clear()
         try { is_.join(300) } catch (_: InterruptedException) {}
+        dusukSes?.bitir()
         try { track.stop() } catch (_: Exception) {}
         track.release()
     }
