@@ -202,10 +202,32 @@
     box-shadow: 0 0 14px rgba(60,100,255,.35), inset 0 1px 0 rgba(255,255,255,.08); display: flex; align-items: center; justify-content: center; }
   .kumanda-alt3 button:active { background: rgba(109,63,224,.6); }
   .kumanda-alt3 svg { width: 30px; height: 30px; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  /* İKİ SAYFA: 1) Jülide  2) Kumanda. Parmakla yana kaydırılır ya da alttaki sekmeden geçilir. */
+  body { display: flex; flex-direction: column; align-items: stretch; padding: 0; height: 100vh; height: 100dvh; overflow: hidden; }
+  main.sayfalar { flex: 1; min-height: 0; max-width: none; display: flex; flex-direction: row; gap: 0; overflow-x: auto; overflow-y: hidden;
+    scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+  main.sayfalar::-webkit-scrollbar { display: none; }
+  .sayfa { flex: 0 0 100%; min-width: 0; height: 100%; overflow-y: auto; overflow-x: hidden; scroll-snap-align: start; scroll-snap-stop: always;
+    padding: max(14px, env(safe-area-inset-top)) 16px 20px; -webkit-overflow-scrolling: touch; }
+  .sayfa-ic { width: 100%; max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  .sayfa.kumanda-sayfa .sayfa-ic { min-height: 100%; justify-content: center; gap: 10px; }
+  input[type=range] { touch-action: none; }
+  .sekmeler { flex: none; display: flex; gap: 6px; width: 100%; padding: 8px 16px max(10px, env(safe-area-inset-bottom)); background: rgba(13,20,29,.94);
+    border-top: 1px solid var(--cizgi); justify-content: center; }
+  .sekmeler button { flex: 1; max-width: 217px; padding: 11px 8px; font-size: 15px; font-weight: 650; border-radius: 999px; background: transparent; color: var(--soluk); touch-action: manipulation; }
+  .sekmeler button[aria-selected=true] { background: linear-gradient(135deg, #3b5bff, #7a3cff); color: #fff; }
+  /* Kumanda sayfasında komut sonucu/uyarı (birinci sayfadaki yanıt burada görünmez) */
+  .sekmeler { position: relative; }
+  #kumandaYanit { position: absolute; left: 16px; right: 16px; bottom: calc(100% + 8px); max-width: 440px; margin: 0 auto; padding: 9px 14px; border-radius: 14px;
+    font-size: 14px; line-height: 1.35; text-align: center; color: var(--yazi); background: rgba(20,28,60,.97); border: 1px solid rgba(96,128,255,.5);
+    max-height: 4.6em; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity .2s; }
+  #kumandaYanit.gorunur { opacity: 1; }
+  #kumandaYanit.hata { color: #fca5a5; border-color: rgba(248,113,113,.6); } #kumandaYanit.ok { color: #86efac; border-color: rgba(74,222,128,.5); }
 </style>
 </head>
 <body>
-<main>
+<main id="sayfalar" class="sayfalar">
+<div class="sayfa" id="sayfaJulide" role="tabpanel" aria-label="Jülide"><div class="sayfa-ic">
   <h1>Jülide · Telefon Mikrofonu</h1>
   <p class="alt">Telefon mikrofon olur; TV'deki Jülide'yle tuşa basmadan konuşursunuz.</p>
   <div class="tvdurum" title="Her yerden (mobil veri dahil) çalışır"><span id="isik" class="isik"></span><span id="isikMetin">TV durumu kontrol ediliyor…</span></div>
@@ -234,6 +256,49 @@
     <p class="ipucu" id="komutSurum"></p>
   </section>
 
+  <details id="ayar" class="ayar">
+    <summary>⚙ Ayarlar</summary>
+    <section id="kurulum" class="kart">
+      <label for="kod">TV'deki eşleştirme kodu (Jülide → Ses ve mikrofon)</label>
+      <input id="kod" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="8" placeholder="ABCD2345">
+    </section>
+    <section class="kart">
+      <div class="satir"><span>Hassasiyet</span><span id="hassasDeger"></span></div>
+      <input id="hassas" type="range" min="1" max="10" step="1" value="6">
+      <p class="ipucu">Jülide sizi duymuyorsa artırın; TV sesini konuşma sanıyorsa azaltın.</p>
+    </section>
+    <section class="kart" id="sesKart">
+      <label for="sesSec">🎙️ Jülide'nin sesi</label>
+      <select id="sesSec">
+        <option value="Sulafat">Sulafat — sıcak</option>
+        <option value="Vindemiatrix">Vindemiatrix — nazik</option>
+        <option value="Achernar">Achernar — yumuşak</option>
+        <option value="Aoede">Aoede — rahat, ferah</option>
+        <option value="Callirrhoe">Callirrhoe — sakin, rahat</option>
+        <option value="Despina">Despina — akıcı</option>
+        <option value="Kore">Kore — kararlı (eski varsayılan)</option>
+        <option value="Gacrux">Gacrux — olgun</option>
+        <option value="Erinome">Erinome — net</option>
+        <option value="Autonoe">Autonoe — parlak</option>
+        <option value="Zephyr">Zephyr — parlak</option>
+        <option value="Leda">Leda — genç</option>
+        <option value="Laomedeia">Laomedeia — neşeli</option>
+        <option value="Pulcherrima">Pulcherrima — atılgan</option>
+      </select>
+      <label class="onay"><input type="checkbox" id="duygu"> Duygu uyumu (deneysel: tonunu sizin ses tonunuza uydurur)</label>
+      <button id="sesKaydet" class="ikincil">Kaydet ve TV'ye gönder</button>
+      <p class="ipucu" id="sesDurum">Yalnız kadın sesleri. Sohbet açıksa Jülide yeni sesle yeniden başlar.</p>
+    </section>
+    <section class="kart" id="guncelKart">
+      <div class="satir"><span>⬆ Jülide sürümü</span><span id="surumBilgi">—</span></div>
+      <button id="guncelleBtn" class="ikincil">TV'yi güncelle</button>
+      <p class="ipucu" id="guncelDurum">TV yeni sürümü indirir; sonra TV ekranındaki “Yükle”ye kumandayla basın.</p>
+    </section>
+  </details>
+
+  <p class="ipucu">Çalışırken ekran kendiliğinden kapanmaz. iPhone, kilit tuşuyla ekran kapatılınca ya da başka uygulamaya geçilince mikrofonu her web sayfası için keser (Apple sınırı); bu yüzden kilit tuşu yerine “Ekranı karart”ı kullanın. Sayfaya dönünce mikrofon kendiliğinden yeniden açılır.</p>
+</div></div>
+<div class="sayfa kumanda-sayfa" id="sayfaKumanda" role="tabpanel" aria-label="Kumanda"><div class="sayfa-ic">
   <section class="kumanda-kart" aria-label="Kumanda">
     <div class="kumanda-bas">
       <h2>🎮 Kumanda</h2>
@@ -301,49 +366,13 @@
       <p id="klavyeDurum" class="klavye-durum">Önce TV'de arama kutusunu seçin; yazdıkça TV'ye düşer.</p>
     </div>
   </section>
-
-  <details id="ayar" class="ayar">
-    <summary>⚙ Ayarlar</summary>
-    <section id="kurulum" class="kart">
-      <label for="kod">TV'deki eşleştirme kodu (Jülide → Ses ve mikrofon)</label>
-      <input id="kod" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="8" placeholder="ABCD2345">
-    </section>
-    <section class="kart">
-      <div class="satir"><span>Hassasiyet</span><span id="hassasDeger"></span></div>
-      <input id="hassas" type="range" min="1" max="10" step="1" value="6">
-      <p class="ipucu">Jülide sizi duymuyorsa artırın; TV sesini konuşma sanıyorsa azaltın.</p>
-    </section>
-    <section class="kart" id="sesKart">
-      <label for="sesSec">🎙️ Jülide'nin sesi</label>
-      <select id="sesSec">
-        <option value="Sulafat">Sulafat — sıcak</option>
-        <option value="Vindemiatrix">Vindemiatrix — nazik</option>
-        <option value="Achernar">Achernar — yumuşak</option>
-        <option value="Aoede">Aoede — rahat, ferah</option>
-        <option value="Callirrhoe">Callirrhoe — sakin, rahat</option>
-        <option value="Despina">Despina — akıcı</option>
-        <option value="Kore">Kore — kararlı (eski varsayılan)</option>
-        <option value="Gacrux">Gacrux — olgun</option>
-        <option value="Erinome">Erinome — net</option>
-        <option value="Autonoe">Autonoe — parlak</option>
-        <option value="Zephyr">Zephyr — parlak</option>
-        <option value="Leda">Leda — genç</option>
-        <option value="Laomedeia">Laomedeia — neşeli</option>
-        <option value="Pulcherrima">Pulcherrima — atılgan</option>
-      </select>
-      <label class="onay"><input type="checkbox" id="duygu"> Duygu uyumu (deneysel: tonunu sizin ses tonunuza uydurur)</label>
-      <button id="sesKaydet" class="ikincil">Kaydet ve TV'ye gönder</button>
-      <p class="ipucu" id="sesDurum">Yalnız kadın sesleri. Sohbet açıksa Jülide yeni sesle yeniden başlar.</p>
-    </section>
-    <section class="kart" id="guncelKart">
-      <div class="satir"><span>⬆ Jülide sürümü</span><span id="surumBilgi">—</span></div>
-      <button id="guncelleBtn" class="ikincil">TV'yi güncelle</button>
-      <p class="ipucu" id="guncelDurum">TV yeni sürümü indirir; sonra TV ekranındaki “Yükle”ye kumandayla basın.</p>
-    </section>
-  </details>
-
-  <p class="ipucu">Çalışırken ekran kendiliğinden kapanmaz. iPhone, kilit tuşuyla ekran kapatılınca ya da başka uygulamaya geçilince mikrofonu her web sayfası için keser (Apple sınırı); bu yüzden kilit tuşu yerine “Ekranı karart”ı kullanın. Sayfaya dönünce mikrofon kendiliğinden yeniden açılır.</p>
+</div></div>
 </main>
+<nav class="sekmeler" role="tablist" aria-label="Sayfalar">
+  <p id="kumandaYanit" role="status"></p>
+  <button id="sekmeJulide" role="tab" aria-controls="sayfaJulide" aria-selected="true">🎙️ Jülide</button>
+  <button id="sekmeKumanda" role="tab" aria-controls="sayfaKumanda" aria-selected="false">🎮 Kumanda</button>
+</nav>
 <div id="karanlik" class="gizli">Jülide dinliyor · açmak için dokunun</div>
 <video id="uyanik" src="uyanik.mp4" muted playsinline loop preload="auto"></video>
 
@@ -1112,6 +1141,34 @@
   kodEl.addEventListener("change", () => { const k = (kodEl.value || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, ""); if (k.length >= 6) durumIzle(k); });
   baslatBtn.addEventListener("click", () => { const k = (kodEl.value || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, ""); if (k.length >= 6) durumIzle(k); });
   if (kodEl.value.length >= 6) durumIzle(kodEl.value.trim().toUpperCase()); else isikYaz();
+
+  // ---- İKİ SAYFA: kaydırma (CSS scroll-snap) + alttaki sekmeler. Kaydırma başlayınca tarayıcı tuş basışını iptal eder.
+  const sayfalar = $("sayfalar"), sekmeler = [$("sekmeJulide"), $("sekmeKumanda")];
+  let sayfaNo = 0;
+  function sayfaSec(n) {
+    sayfaNo = n;
+    sekmeler.forEach((b, i) => b.setAttribute("aria-selected", String(i === n)));
+  }
+  sayfalar.addEventListener("scroll", () => {
+    const n = Math.round(sayfalar.scrollLeft / Math.max(1, sayfalar.clientWidth));
+    if (n === sayfaNo) return;
+    tekrarDurdur();                                   // basılı tuş sayfa değişirken tekrarlamasın
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    sayfaSec(n);
+  }, { passive: true });
+  sekmeler.forEach((b, i) => b.addEventListener("click", () => sayfalar.scrollTo({ left: i * sayfalar.clientWidth, behavior: "smooth" })));
+  // Ekran döndürülünce / boyut değişince aynı sayfada kal
+  addEventListener("resize", () => { sayfalar.scrollLeft = sayfaNo * sayfalar.clientWidth; });
+  // Kumandanın uyarı ve sonuçları birinci sayfadaki yanıt kutusuna yazılıyor: kumanda sayfasında da göster
+  const kumandaYanit = $("kumandaYanit"); let yanitGizle = null;
+  new MutationObserver(() => {
+    clearTimeout(yanitGizle);
+    const m = komutYanit.textContent, r = komutYanit.querySelector(".rozet");
+    if (sayfaNo !== 1 || !m) { kumandaYanit.className = ""; return; }
+    kumandaYanit.textContent = m;
+    kumandaYanit.className = "gorunur " + (r && r.classList.contains("yapilamadi") ? "hata" : r && r.classList.contains("yapildi") ? "ok" : "");
+    yanitGizle = setTimeout(() => { kumandaYanit.className = ""; }, 4000);
+  }).observe(komutYanit, { childList: true, characterData: true, subtree: true });
 })();
 </script>
 </body>
