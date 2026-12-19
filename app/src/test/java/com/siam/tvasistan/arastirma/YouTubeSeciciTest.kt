@@ -87,4 +87,17 @@ class YouTubeSeciciTest {
         assertNull(k.ad)
         assertEquals(listOf("Ayşe", "Mehmet"), k.sorulacak)
     }
+
+    @Test fun youtubeKayitliProfilVarsaOnuSecer() =
+        assertEquals("Umut", YouTubeSecici.youtubeProfili(listOf("Ayşe", "Umut", "Misafir"), "umut"))
+
+    @Test fun youtubeKayitliYoksaIlkKisiselHesap() {
+        assertEquals("Ayşe", YouTubeSecici.youtubeProfili(listOf("Çocuklar", "Ayşe", "Mehmet"), "Umut"))
+        assertEquals("Ayşe", YouTubeSecici.youtubeProfili(listOf("Ayşe", "Mehmet", "Misafir"), ""))
+    }
+
+    @Test fun youtubeCocuklarMisafirAslaSecilmez() {
+        assertNull(YouTubeSecici.youtubeProfili(listOf("Çocuklar", "Misafir", "Hesap ekle"), "Umut"))
+        assertNull(YouTubeSecici.youtubeProfili(emptyList(), ""))
+    }
 }

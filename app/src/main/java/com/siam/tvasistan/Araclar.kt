@@ -204,7 +204,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             "youtube_oynat" -> youtubeOynat(a.optString("sorgu"), a.optInt("sira", 1))
             "youtube_profili" -> a.optString("ad").trim().let { ad ->
                 ayar.youtubeProfili = ad
-                tamam(if (ad.isEmpty()) "YouTube profil tercihi silindi; 'Kim izliyor?' ekranında tek kişisel profil varsa o seçilecek, birden çoksa kullanıcıya sorulacak." else "YouTube'da '$ad' profili seçilecek (kaydedildi).")
+                tamam(if (ad.isEmpty()) "YouTube profil tercihi silindi; 'Kim izliyor?' ekranında YouTube'da ilk kişisel hesap seçilecek (Prime'da birden çok profil varsa kullanıcıya sorulacak)." else "YouTube'da '$ad' profili seçilecek (kaydedildi).")
             }
             "web_ara" -> webAra(a.optString("sorgu"))
             "url_ac" -> urlAc(a.optString("url"))
@@ -1166,7 +1166,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             ?: return hata(if (Uygulamalar.bul(s, "YouTube", pasifDahil = true).isNotEmpty()) "YouTube Jülide ayarlarında PASİF yapılmış." else "YouTube TV'de kurulu değil.")
         val onbellekte = q.equals(sonYtSorgu, true) && sonYtSonuclar.isNotEmpty()
         val sonuclar = if (onbellekte) sonYtSonuclar
-            else com.siam.tvasistan.arastirma.YouTubeSecici.sirala(q, com.siam.tvasistan.arastirma.YouTubeBulucu.bul(q)).also { l ->
+            else com.siam.tvasistan.arastirma.YouTubeSecici.sirala(q, com.siam.tvasistan.arastirma.YouTubeBulucu.bul(q) { Log.i("TvAsistan", "TANI youtube arama: $it") }).also { l ->
                 // Aynı listede iki değişken: önce sonuçlar, sonra sorgu (yarım güncellemede eski sorgu yeni listeyle eşleşmez)
                 sonYtSonuclar = l; sonYtSorgu = q
                 Log.i("TvAsistan", "TANI youtube aday: '$q' → ${l.size} sonuç")
@@ -1221,7 +1221,8 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
                     val tercih = ayar.youtubeProfili
                     val k = com.siam.tvasistan.arastirma.YouTubeSecici.profilKarari(d.profiller, tercih)
                     // Adlar okunamadı ama kayıtlı tercih var: görselle doğrudan o adı aramayı dene
-                    val ad = k.ad ?: tercih.takeIf { it.isNotBlank() && k.sorulacak.isEmpty() && profilTekrarOkundu }
+                    val ad = com.siam.tvasistan.arastirma.YouTubeSecici.youtubeProfili(d.profiller, tercih)
+                        ?: tercih.takeIf { it.isNotBlank() && profilTekrarOkundu }
                     Log.i("TvAsistan", "TANI youtube profil: görünen=${d.profiller} tercih=${tercih.ifBlank { "-" }} seçilecek=${ad ?: "-"} sorulacak=${k.sorulacak} deneme=$profilDeneme")
                     when {
                         ad != null -> {
@@ -1229,16 +1230,13 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
                             profilDeneme++
                             if (youtubeProfilSec(ad)) {
                                 Log.i("TvAsistan", "TANI youtube profil: '$ad' seçildi")
-                                if (tercih.isBlank()) ayar.youtubeProfili = ad
+                                if (tercih.isBlank() && k.ad != null) ayar.youtubeProfili = ad   // yedek olarak seçilen hesap tercih diye KAYDEDİLMEZ
                                 SystemClock.sleep(2500)
                                 // Profil ekranı ilk açma isteğini yuttu: videoyu/aramayı yeniden aç
                                 if (videoId != null) ytIzle(yt, videoId) else youtubeAra(sorgu)
                                 SystemClock.sleep(3000)
                             } else { Log.w("TvAsistan", "TANI youtube profil: '$ad' seçilemedi, tekrar bakılacak"); SystemClock.sleep(1000) }
                         }
-                        k.sorulacak.isNotEmpty() -> return hata("YouTube 'Kim izliyor?' ekranında ${if (tercih.isNotBlank()) "kayıtlı '$tercih' profili yok; " else ""}" +
-                            "profiller: ${k.sorulacak.joinToString()}. Rastgele profil SEÇME: kullanıcıya hangisi olduğunu sor, cevabı youtube_profili(ad) ile kaydet, " +
-                            "sonra youtube_oynat'ı aynı sorguyla tekrar çağır.$ACILMADI")
                         !profilTekrarOkundu -> { profilTekrarOkundu = true; SystemClock.sleep(1500) }   // adlar okunamadı: bir kez daha bak
                         else -> return hata("YouTube 'Kim izliyor?' ekranında profil adları okunamadı; rastgele seçmedim. Kullanıcıya profil adını sor, " +
                             "youtube_profili(ad) ile kaydet, sonra youtube_oynat'ı tekrar çağır.$ACILMADI")

@@ -21,20 +21,35 @@ object YouTubeBulucu {
         return p.fold(0) { t, x -> t * 60 + x.toInt() }
     }
 
-    fun bul(sorgu: String): List<Video> {
+    /** Sayfada hangi kayıt türünden kaç tane var (0 sonuçta nedeni görmek için; yalnız log). */
+    internal fun sayfaTani(html: String): String {
+        fun say(t: String) = Regex("\"$t\":\\{").findAll(html).count()
+        val baslik = Regex("<title>([^<]{0,80})").find(html)?.groupValues?.get(1)?.trim().orEmpty()
+        return "boy=${html.length} videoRenderer=${say("videoRenderer")} videoWithContext=${say("videoWithContextRenderer")} " +
+            "compactVideo=${say("compactVideoRenderer")} lockup=${say("lockupViewModel")} tile=${say("tileRenderer")} " +
+            "ytInitialData=${"ytInitialData" in html} onay=${"consent.youtube.com" in html} başlık='$baslik'"
+    }
+
+    /** [tani]: her adımın ne döndürdüğü / hatası (yalnız log; sonucu etkilemez). */
+    fun bul(sorgu: String, tani: (String) -> Unit = {}): List<Video> {
         val q = URLEncoder.encode(sorgu.trim().take(150), "UTF-8")
         val l = runCatching {
             // AB onay sayfasına düşmemek için onay çerezi
             // Geçici ağ hatasında bir kez daha (yan etkisiz okuma); olmazsa aşağıdaki Bing yedeği
-            AgYeniden.dene { sonucAyristir(WebAlici.getir("https://www.youtube.com/results?search_query=$q&hl=tr&gl=TR", 2_500_000,
-                ekBasliklar = mapOf("Cookie" to "CONSENT=YES+cb; SOCS=CAI")).metin) }
-        }.getOrDefault(emptyList())
+            AgYeniden.dene {
+                val y = WebAlici.getir("https://www.youtube.com/results?search_query=$q&hl=tr&gl=TR", 2_500_000,
+                    ekBasliklar = mapOf("Cookie" to "CONSENT=YES+cb; SOCS=CAI"))
+                sonucAyristir(y.metin).also { if (it.isEmpty()) tani("youtube sayfası 0 video: adres=${y.adres.substringBefore('?')} ${sayfaTani(y.metin)}") }
+            }
+        }.onFailure { tani("youtube sayfası HATA: ${it.javaClass.simpleName} ${it.message?.take(120)}") }.getOrDefault(emptyList())
         if (l.isNotEmpty()) return l
         return runCatching {
             val rss = WebAlici.getir("https://www.bing.com/search?format=rss&setlang=tr&q=" +
                 URLEncoder.encode("site:youtube.com $sorgu", "UTF-8"), 400_000).metin
-            rssAyristir(rss, "bing").mapNotNull { a -> kimlik(a.adres)?.let { Video(it, a.baslik.removeSuffix(" - YouTube"), null) } }
-        }.getOrDefault(emptyList())
+            val kayitlar = rssAyristir(rss, "bing")
+            kayitlar.mapNotNull { a -> kimlik(a.adres)?.let { Video(it, a.baslik.removeSuffix(" - YouTube"), null) } }
+                .also { tani("bing yedeği: boy=${rss.length} kayıt=${kayitlar.size} video=${it.size}") }
+        }.onFailure { tani("bing yedeği HATA: ${it.javaClass.simpleName} ${it.message?.take(120)}") }.getOrDefault(emptyList())
     }
 
     private val KIMLIK = Regex("^[A-Za-z0-9_-]{11}$")

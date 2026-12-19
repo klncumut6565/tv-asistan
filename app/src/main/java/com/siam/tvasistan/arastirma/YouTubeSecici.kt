@@ -93,4 +93,11 @@ object YouTubeSecici {
         }
         return if (kisisel.size == 1) ProfilKarari(kisisel[0], emptyList()) else ProfilKarari(null, kisisel)
     }
+
+    /**
+     * YALNIZ YouTube (kullanıcı kararı, 19.12.2026): kayıtlı (Premium) profil ekranda yoksa ya da tercih kaydedilmemişse
+     * sormak yerine ekrandaki İLK kişisel hesap seçilir. Çocuklar/Misafir/Hesap ekle yine asla. Prime [profilKarari] kullanır.
+     */
+    fun youtubeProfili(profiller: List<String>, tercih: String): String? =
+        profilKarari(profiller, tercih).let { it.ad ?: it.sorulacak.firstOrNull() }
 }

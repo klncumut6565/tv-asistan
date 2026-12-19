@@ -39,6 +39,11 @@ class YouTubeBulucuTest {
         assertNull(YouTubeBulucu.saniye("canlı"))
     }
 
+    @Test fun sayfa_tanisi_kayit_turlerini_sayar() {
+        val t = YouTubeBulucu.sayfaTani("<title>a - YouTube</title> ytInitialData {\"videoWithContextRenderer\":{},\"x\":{\"videoWithContextRenderer\":{}}}")
+        assertTrue(t, "videoRenderer=0" in t && "videoWithContext=2" in t && "ytInitialData=true" in t && "başlık='a - YouTube'" in t)
+    }
+
     @Test fun bos_sayfa_bos_liste() {
         assertTrue(YouTubeBulucu.sonucAyristir("<html></html>").isEmpty())
     }
