@@ -46,6 +46,26 @@ class PrimeKartTest {
         assertNull(PrimeKart.yon(Kutu(0.32, 0.42, 0.52, 0.62), dogru.x, dogru.y))
     }
 
+    /** 19.12.2026 04:27 kaydı: klavyede a→e ölçülemedi, 6. SAĞ'da odak önerideki "Blade Runner" (600,60,816,132 / 1920×1080). */
+    @Test fun kayittakiYol_altiSagIkiAsagi() {
+        for (n in 0 until 6) assertEquals("sag", PrimeKart.tus(null, n, dogru.x, dogru.y))
+        val oneri = Kutu(600 / 1920.0, 60 / 1080.0, 816 / 1920.0, 132 / 1080.0)
+        assertEquals("asagi", PrimeKart.tus(oneri, 6, dogru.x, dogru.y))
+        assertEquals("asagi", PrimeKart.tus(Kutu(0.32, 0.19, 0.52, 0.39), 6, dogru.x, dogru.y))
+        assertNull(PrimeKart.tus(Kutu(0.32, 0.42, 0.52, 0.62), 6, dogru.x, dogru.y))
+    }
+
+    @Test fun aramaSayfasiTaninir() {
+        fun y(m: String, x: Double, t: Double) = PrimeKart.Yazi(m, x, t)
+        assertTrue(PrimeKart.aramaSayfasiMi(listOf(y("En iyi sonuçlar", 0.32, 0.16)), "Blade Runner"))
+        val dolu = List(10) { y("rozet $it", 0.5, 0.3) }
+        assertTrue(PrimeKart.aramaSayfasiMi(dolu + y("Blade Runner", 0.12, 0.08), "blade runner"))
+        // açılış / profil ekranı (3 satır) ve başka dolu sayfa
+        assertTrue(!PrimeKart.aramaSayfasiMi(listOf(y("Kim izliyor?", 0.4, 0.2), y("İbrahim", 0.3, 0.6), y("Çocuklar", 0.5, 0.6)), "Blade Runner"))
+        assertTrue(!PrimeKart.aramaSayfasiMi(listOf(y("Blade Runner", 0.12, 0.08)), "Blade Runner"))
+        assertTrue(!PrimeKart.aramaSayfasiMi(dolu, "Blade Runner"))
+    }
+
     @Test fun klavyedenSagaYanKartaYana() {
         assertEquals("sag", PrimeKart.yon(Kutu(0.1, 0.5, 0.13, 0.55), dogru.x, dogru.y))
         assertEquals("sol", PrimeKart.yon(Kutu(0.53, 0.42, 0.73, 0.62), dogru.x, dogru.y))

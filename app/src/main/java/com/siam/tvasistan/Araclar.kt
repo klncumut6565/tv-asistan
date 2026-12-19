@@ -580,7 +580,9 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
      * kart bir kez daha doğrulanır. Emin olunamazsa basılmaz (OLMADI → eski yöntem).
      */
     private fun primeKartiAc(ad: String): KartSonuc {
-        val (l, ust) = gorselGezgin.primeKartlari(ad, ilk = true) ?: return KartSonuc.OLMADI
+        var ilkBakis = gorselGezgin.primeKartlari(ad, ilk = true) ?: return KartSonuc.OLMADI
+        if (ilkBakis.first.isEmpty()) { SystemClock.sleep(2000); ilkBakis = gorselGezgin.primeKartlari(ad, ilk = true) ?: return KartSonuc.OLMADI }   // görseller geç gelebilir
+        val (l, ust) = ilkBakis
         val secim = PrimeKart.sec(l, ad, ust)
         var hedef = secim.kart ?: return if (secim.yalnizUcretli) KartSonuc.UCRETLI else KartSonuc.OLMADI
         Log.i("TvAsistan", "TANI prime kart: seçilen '${hedef.ad}' ${hedef.tur}/${hedef.erisim}")
@@ -599,12 +601,20 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
                 if (r.durum == OdakBulucu.Durum.DEGISMEDI) primeDokunma = false
                 odak = k   // tıklama yalnız odağı taşımış olabilir
             }
-            var dogrulama = 0
-            for (adim in 1..12) {
+            var dogrulama = 0; var sagSayisi = 0; var odakSorma = 0
+            var klavyedenCikti = odak?.let { (it.x0 + it.x1) / 2 > PrimeKart.SOL_SINIR } == true
+            for (adim in 1..18) {
                 if (gorselGezgin.iptalEdildi) return KartSonuc.OLMADI
+                // Kartlar arasındayken odak ölçülemediyse körlemesine basma: hangi kart odakta, bir kez yapay zekaya sor
+                if (odak == null && klavyedenCikti) {
+                    if (++odakSorma > 3) return KartSonuc.OLMADI
+                    val (yl, yu) = gorselGezgin.primeKartlari(ad, ilk = false) ?: return KartSonuc.OLMADI
+                    PrimeKart.sec(yl, ad, yu).kart?.let { hedef = it }
+                    odak = yl.firstOrNull { it.odakta }?.let { PrimeKart.Kutu(it.x - 0.09, it.y - 0.08, it.x + 0.09, it.y + 0.08) } ?: return KartSonuc.OLMADI
+                }
                 val o = odak
-                // Odak bilinmiyor: aşağı (önerilerden kartlara iner); klavyedeyse kutu solda çıkar, sonra SAĞ basılır
-                val tus = if (o == null) (if (adim % 3 == 0) "sag" else "asagi") else PrimeKart.yon(o, hedef.x, hedef.y)
+                val tus = PrimeKart.tus(o, sagSayisi, hedef.x, hedef.y)
+                if (tus == "sag" && o == null) sagSayisi++
                 if (tus == null) {
                     if (++dogrulama > 3) return KartSonuc.OLMADI
                     val (yl, yu) = gorselGezgin.primeKartlari(ad, ilk = false, odak = o) ?: return KartSonuc.OLMADI
@@ -630,6 +640,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
                 once.recycle(); once = sonra
                 Log.i("TvAsistan", "TANI prime kart #$adim: $tus → ${r.durum} değişen=${"%.2f".format(r.degisenOran)} odak=${k?.let { "%.2f,%.2f".format((it.x0 + it.x1) / 2, (it.y0 + it.y1) / 2) } ?: "-"}")
                 if (r.durum != OdakBulucu.Durum.DEGISMEDI) odak = k
+                if (k != null && (k.x0 + k.x1) / 2 > PrimeKart.SOL_SINIR) klavyedenCikti = true
                 // Sayfa kaydıysa kartların yeri değişti: yeniden bak
                 if (r.durum == OdakBulucu.Durum.SAYFA_DEGISTI || r.degisenOran > 0.20) {
                     val (yl, yu) = gorselGezgin.primeKartlari(ad, ilk = false, odak = null) ?: return KartSonuc.OLMADI
@@ -682,7 +693,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
                 val k = r.kutu
                 if (r.durum == OdakBulucu.Durum.DEGISMEDI) { neden = "değişmedi"; break }
                 if (r.durum == OdakBulucu.Durum.SAYFA_DEGISTI) { neden = "sayfa değişti"; break }
-                if (r.durum == OdakBulucu.Durum.BULUNDU && k != null && (k.x0 + k.x1) / 2 > g * 45 / 100) { neden = "odak sağda"; break }
+                if (r.durum == OdakBulucu.Durum.BULUNDU && k != null && (k.x0 + k.x1) / 2 > g * PrimeKart.SOL_SINIR) { neden = "odak sağda"; break }
             }
         } finally { once.recycle() }
         Log.i("TvAsistan", "TANI prime: klavyeden çıkış $basilan×SAĞ ($neden)")
@@ -695,7 +706,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
      */
     private var primeProfilSecildi = false
 
-    private fun primeProfilGec(gorunenAd: String): String? {
+    private fun primeProfilGec(gorunenAd: String, aranan: String = ""): String? {
         primeProfilSecildi = false
         val profiller = gorselGezgin.profilEkrani(gorunenAd) ?: return null
         val k = com.siam.tvasistan.arastirma.YouTubeSecici.profilKarari(profiller, ayar.primeProfili)
@@ -705,11 +716,47 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             " Rastgele profil SEÇME: kullanıcıya hangisi olduğunu sor, cevabı prime_profili(ad) ile kaydet, " +
             "sonra aynı aramayı tekrar çağır.$ACILMADI"
         val g = gorselGezgin.yurut("$gorunenAd 'Kim izliyor?' ekranındasın: '$ad' profilini seç (odağı yön tuşlarıyla '$ad' üzerine getir, tamam). " +
-            "Başka profile, Çocuklar'a ya da Profil ekle'ye BASMA. Profil seçilip ana sayfa gelince bitti.", 6, numarali = false)
-        // Ara adım: doğrulanamadıysa devam edilir (eski akış); sonucu asıl görevin kendi kontrolü belirler
-        if (!g.basarili && !g.dogrulanamadi) return "$gorunenAd profil ekranında '$ad' seçilemedi: ${g.mesaj.take(120)}$ACILMADI"
+            "Başka profile, Çocuklar'a ya da Profil ekle'ye BASMA. Profil ekranı kapanınca (ana sayfa, ARAMA sayfası ya da yükleniyor) bitti; " +
+            "orada başka tuşa BASMA.", 6, numarali = false,
+            bittiMi = { l, gen, yuk -> PrimeKart.aramaSayfasiMi(l.map { PrimeKart.Yazi(it.metin, it.x0.toDouble() / gen, it.y0.toDouble() / yuk) }, aranan) })
+        if (gorselGezgin.iptalEdildi) return GorselGezgin.IPTAL_MESAJI
+        // Ara adım: doğrulanamadıysa devam edilir. Başarısız dense de profil ekranı gerçekten kapandıysa görev kesilmez.
+        if (!g.basarili && !g.dogrulanamadi && gorselGezgin.profilEkrani(gorunenAd) != null) return "$gorunenAd profil ekranında '$ad' seçilemedi: ${g.mesaj.take(120)}$ACILMADI"
         primeProfilSecildi = true
-        SystemClock.sleep(3000)
+        return null
+    }
+
+    private fun primeAramaSayfasiMi(aranan: String): Boolean {
+        val b = ekranGoruntusu.bitmap(1920) ?: return false
+        return try { PrimeKart.aramaSayfasiMi(yaziTanima.oku(b).map { PrimeKart.Yazi(it.metin, it.kutu.left.toDouble() / b.width, it.kutu.top.toDouble() / b.height) }, aranan) }
+        finally { b.recycle() }
+    }
+
+    /**
+     * Arama bağlantısı açıldıktan sonra ARAMA SAYFASI gelene kadar bekler (en çok 35 sn); arada "Kim izliyor?" çıkarsa profili
+     * seçer. Eskiden 3,5 sn sonra bir kez bakılıyordu: Prime hâlâ yüklenirken "profil yok" denip kart seçimi boş ekranda
+     * başlıyordu (19.12.2026 kaydı). Dönüş: kullanıcıya iletilecek hata ya da null.
+     */
+    private fun primeAramaBekle(gorunenAd: String, ad: String, yenidenAc: () -> Unit): String? {
+        val bas = SystemClock.elapsedRealtime()
+        var profilBakis = 0; var secimAni = 0L; var yeniden = false
+        while (SystemClock.elapsedRealtime() - bas < 35_000) {
+            if (gorselGezgin.iptalEdildi) return GorselGezgin.IPTAL_MESAJI
+            if (primeAramaSayfasiMi(ad)) {
+                Log.i("TvAsistan", "TANI prime: arama sayfası hazır (${SystemClock.elapsedRealtime() - bas} ms, profil=${secimAni > 0})")
+                return null
+            }
+            if (secimAni == 0L && profilBakis < 6) {
+                profilBakis++
+                primeProfilGec(gorunenAd, ad)?.let { return it }
+                if (primeProfilSecildi) { secimAni = SystemClock.elapsedRealtime(); continue }
+            } else if (secimAni > 0 && !yeniden && SystemClock.elapsedRealtime() - secimAni > 8000) {
+                yeniden = true; yenidenAc()   // profil ekranı aramayı yuttu: bağlantı yeniden
+                Log.i("TvAsistan", "TANI prime: profil sonrası arama sayfası gelmedi, bağlantı yeniden açıldı")
+            }
+            SystemClock.sleep(1000)
+        }
+        Log.w("TvAsistan", "TANI prime: arama sayfası 35 sn içinde tanınamadı, devam ediliyor")
         return null
     }
 
@@ -728,9 +775,8 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         for (u in baglantilar) {
             val i = Intent(Intent.ACTION_VIEW, Uri.parse(u)).setPackage(paket)
             if (s.packageManager.queryIntentActivities(i, 0).isNotEmpty() && baslat(i)) {
-                SystemClock.sleep(3500)
-                primeProfilGec(gorunenAd)?.let { return hata(it) }
-                if (primeProfilSecildi) { baslat(i); SystemClock.sleep(3000) }   // profil ekranı aramayı yuttu: bağlantı yeniden
+                SystemClock.sleep(2500)
+                primeAramaBekle(gorunenAd, ad) { baslat(i) }?.let { return hata(it) }
                 return primeSecVeOynat(ad, gorunenAd, ek)
             }
         }
@@ -741,6 +787,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             while (s.aktifPaket != paket && b < 30) { SystemClock.sleep(200); b++ }
             SystemClock.sleep(4000) // Prime ana sayfası geç yüklenir
             primeProfilGec(gorunenAd)?.let { return hata(it) }
+            if (primeProfilSecildi) SystemClock.sleep(3000)
         }
         try {
             adb.tuslar(listOf(84)) // KEYCODE_SEARCH: Prime arama sayfasını açar

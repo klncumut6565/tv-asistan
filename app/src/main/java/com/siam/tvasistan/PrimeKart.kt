@@ -60,6 +60,23 @@ object PrimeKart {
         satirlar.firstOrNull { (m, y) -> y < 0.5 && Regex("en iyi sonuc|top results|best results").containsMatchIn(sade(m)) }?.second
             ?.coerceIn(0.0, 0.5) ?: if (ilk) UST_SINIR else 0.0
 
+    /** Yerel yazı tanıma satırı: sol/üst kenar ekran oranı. */
+    data class Yazi(val metin: String, val x: Double, val y: Double)
+
+    /**
+     * Prime ARAMA sayfası yüklendi mi? Sonuç başlığı görünüyor ya da (dolu sayfada) sol üstteki arama kutusunda [aranan]
+     * yazıyor. Açılış ve profil ekranında birkaç satır yazı vardır → false. (19.12.2026 kaydı: 3 satır → 47 satır)
+     */
+    fun aramaSayfasiMi(l: List<Yazi>, aranan: String): Boolean =
+        l.any { Regex("en iyi sonuc|bu aramanin trend|top results").containsMatchIn(sade(it.metin)) } ||
+            (aranan.isNotBlank() && l.size >= 8 && l.any { it.x < SOL_SINIR && it.y < 0.2 && sade(it.metin).trim() == sade(aranan).trim() })
+
+    /**
+     * Sıradaki tuş. Odak ölçülemediyse ([odak] null) sayfa açılışında odak KLAVYEDEDİR ve harften harfe geçiş ölçülemeyecek
+     * kadar küçüktür: önerilere/kartlara varılana dek SAĞ ([sag] kez basıldı; klavye 6 sütun). Dönüş null = odak hedefte.
+     */
+    fun tus(odak: Kutu?, sag: Int, x: Double, y: Double): String? = if (odak == null) (if (sag < 7) "sag" else "asagi") else yon(odak, x, y)
+
     private fun sade(s: String) = s.lowercase(java.util.Locale("tr"))
         .replace('ı', 'i').replace('ş', 's').replace('ğ', 'g').replace('ü', 'u').replace('ö', 'o').replace('ç', 'c')
 
