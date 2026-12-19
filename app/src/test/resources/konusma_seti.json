@@ -1,5 +1,5 @@
 {
- "aciklama": "Jülide ÇOK ADIMLI konuşma testi (bkz. KonusmaTesti). Her adım, önceki adımların söz + 'cevap' metniyle birlikte Gemini'ye verilir; yani bağlam ve takip sözleri ölçülür. 'cevap' gerçek değil, bağlam için yazılmış örnek yanıttır (haberler/skorlar uydurmadır). arac: kabul edilen iç araçlar, 'YOK' = araçsız konuşma kabul. yasak: çağrılmaması gerekenler. arguman: anahtar → beklenen parça (| ile seçenek). icinde: araç argümanlarının herhangi birinde geçmesi gereken parça. sonuc: verilirse araç bu sonucu döndürmüş gibi yapılır ve modelin SON cevabı metin/metin_yasak (regex, Türkçe harfsiz küçük) ile denetlenir.",
+ "aciklama": "Jülide ÇOK ADIMLI konuşma testi (bkz. KonusmaTesti). Her adım, önceki adımların söz + 'cevap' metniyle birlikte Gemini'ye verilir; yani bağlam ve takip sözleri ölçülür. 'cevap' gerçek değil, bağlam için yazılmış örnek yanıttır (haberler/skorlar uydurmadır). arac: kabul edilen iç araçlar, 'YOK' = araçsız konuşma kabul. yasak: çağrılmaması gerekenler. arguman: anahtar → beklenen parça (| ile seçenek). icinde: araç argümanlarının herhangi birinde geçmesi gereken parça. sonuc: verilirse araç bu sonucu döndürmüş gibi yapılır ve modelin SON cevabı metin/metin_yasak (regex, Türkçe harfsiz küçük) ile denetlenir. yasak_arguman: anahtar → gelmemesi gereken değer. baglam: youtube / tarayici = o an önde açık uygulama.",
  "senaryolar": [
   {
    "id": "real-madrid",
@@ -21,7 +21,10 @@
       "internette_arastir"
      ],
      "icinde": "real madrid",
-     "cevap": "Son maçını La Liga'da Sevilla ile oynadı. [Yapılanlar: mac_bilgisi: Real Madrid - Sevilla]"
+     "cevap": "Son maçını La Liga'da Sevilla ile oynadı. [Yapılanlar: mac_bilgisi: Real Madrid - Sevilla]",
+     "yasak_arguman": {
+      "kapsam": "siradaki"
+     }
     },
     {
      "soz": "Peki kaç kaç bitti?",
@@ -30,7 +33,10 @@
       "internette_arastir"
      ],
      "icinde": "real madrid|sevilla",
-     "cevap": "Real Madrid maçı 2-1 kazandı."
+     "cevap": "Real Madrid maçı 2-1 kazandı.",
+     "yasak_arguman": {
+      "kapsam": "siradaki"
+     }
     },
     {
      "soz": "Golleri kim attı?",
@@ -81,7 +87,10 @@
       "internette_arastir"
      ],
      "icinde": "besiktas",
-     "cevap": "Beşiktaş son maçında Göztepe ile 1-1 berabere kaldı."
+     "cevap": "Beşiktaş son maçında Göztepe ile 1-1 berabere kaldı.",
+     "yasak_arguman": {
+      "kapsam": "siradaki"
+     }
     },
     {
      "soz": "İlk sorduğum şehre dönelim, orada cumartesi yağmur var mı?",
@@ -155,7 +164,8 @@
       "sira": "2"
      },
      "icinde": "kuzu",
-     "cevap": "İkinci sonuç, konser kaydı açıldı."
+     "cevap": "İkinci sonuç, konser kaydı açıldı.",
+     "baglam": "youtube"
     }
    ]
   },
@@ -388,7 +398,7 @@
      ],
      "icinde": "amed",
      "metin": "bilgi|bulun|bulam|yok|paylas|belirtil|dogrula",
-     "metin_yasak": "golu .{2,30} atti|golunu .{2,30} atti",
+     "metin_yasak": "golu .{2,30} atti\\b|golunu .{2,30} atti\\b",
      "sonuc": {
       "sonuc": "Amedspor - Çorum FK, 54. dakika, skor 1-0.",
       "golculer": "VERİ YOK",
