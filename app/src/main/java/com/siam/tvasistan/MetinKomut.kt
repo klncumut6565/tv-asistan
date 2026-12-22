@@ -45,6 +45,15 @@ class MetinKomut(
         // cevap vermedi; 2.0 Flash 1 Haziran 2026'da kapatıldı.
         private val MODELLER = listOf("gemini-3.6-flash", "gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite") // davranış testi: 3.6 14/14, 3.5-lite 13/14
         private const val GECMIS_TUR = 5
+        /**
+         * Geçmiş ömrü (22.12.2026): saatler önceki yazılı komut "tekrar dene" gibi kısa takip komutlarında bağlam sayılıp
+         * yeniden çalıştırılmasın (kullanıcı "tekrar dene" yazınca YouTube açıldı). 10 dakikadan eski turlar Gemini'ye gitmez.
+         */
+        internal const val GECMIS_OMRU_MS = 10 * 60_000L
+
+        /** [zamanlar] eskiden yeniye tur zamanları; baştan kaç tur [omurMs]'den eski (atılacak). */
+        internal fun eskiTurSayisi(zamanlar: List<Long>, simdi: Long, omurMs: Long = GECMIS_OMRU_MS): Int =
+            zamanlar.indexOfFirst { simdi - it <= omurMs }.let { if (it < 0) zamanlar.size else it }
         /** Yalnız yazılı modda: sesli Jülide zaten konuşur, ona bu araç verilmez. */
         private val SESLI_SOYLE: JSONObject = JSONObject()
             .put("name", "sesli_soyle")
@@ -77,6 +86,16 @@ class MetinKomut(
     private val koruma = AracKorumasi()
     /** Son birkaç yazılı komut/cevap (takip komutları için kısa bağlam). */
     private val gecmis = ArrayDeque<JSONObject>()
+    /** Her tur (kullanıcı + model çifti) için eklenme zamanı (elapsedRealtime); gecmis ile aynı sırada. */
+    private val gecmisZamani = ArrayDeque<Long>()
+
+    /** Süresi dolan turları baştan atar (her tur gecmis'te 2 kayıt). */
+    private fun eskiGecmisiAt() {
+        val n = eskiTurSayisi(gecmisZamani, android.os.SystemClock.elapsedRealtime())
+        if (n == 0) return
+        repeat(n) { gecmisZamani.removeFirst(); repeat(2) { if (gecmis.isNotEmpty()) gecmis.removeFirst() } }
+        Log.i(ETIKET, "TANI yazılı geçmiş: $n eski tur atıldı (>${GECMIS_OMRU_MS / 60_000} dk), kalan=${gecmisZamani.size}")
+    }
 
     private class KotaHatasi(m: String) : IOException(m)
     private class ModelYok(m: String) : IOException(m)
@@ -141,7 +160,8 @@ class MetinKomut(
         val not = if (ozetler.isEmpty()) "" else "\n[Yapılanlar: ${ozetler.takeLast(6).joinToString(" | ")}]"
         gecmis += JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", komut)))
         gecmis += JSONObject().put("role", "model").put("parts", JSONArray().put(JSONObject().put("text", (cevap + not).take(1200))))
-        while (gecmis.size > GECMIS_TUR * 2) gecmis.removeFirst()
+        gecmisZamani += android.os.SystemClock.elapsedRealtime()
+        while (gecmisZamani.size > GECMIS_TUR) { gecmisZamani.removeFirst(); repeat(2) { if (gecmis.isNotEmpty()) gecmis.removeFirst() } }
     }
 
     /** Model başına düşünme ayarı: 3.x "low" (hızlı), 2.5 Flash-Lite düşünmesiz; diğerleri varsayılan. */
@@ -154,6 +174,7 @@ class MetinKomut(
     private fun modelleYurut(model: String, k: String, metin: String, kayitlar: MutableList<SozDenetcisi.AracKaydi>,
                              ozetler: MutableList<String>, yedekVar: Boolean, ara: (String) -> Unit): String {
         val icerik = JSONArray()
+        eskiGecmisiAt()
         gecmis.forEach { icerik.put(it) }
         icerik.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", metin))))
         val govdeSabit = JSONObject()
