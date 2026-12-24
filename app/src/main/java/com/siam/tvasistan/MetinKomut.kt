@@ -124,7 +124,10 @@ class MetinKomut(
             // Sesli yoldaki gibi: yerel deneme başarısızsa iş Gemini'ye devredilir (başka yolla denesin)
             Log.i(ETIKET, "Yazılı komut: hızlı yol başarısız (${k.arac}: $hata) → Gemini")
             ara("Hızlı yol olmadı, Gemini deniyor…")
-            hizliNot = "\n[Not: Yerel hızlı deneme '${k.arac}' BAŞARISIZ oldu: ${hata.take(150)}. Aynı şeyi aynı biçimde tekrarlama; başka yol dene.]"
+            hizliNot = if (k.arac == "kanal_ac")
+                // Kanal isteği başka platforma kaymasın (24.12.2026: "A Haber'i aç" → tarayıcı/Prime/TV+ deneniyordu)
+                "\n[Not: Kanal açılamadı: ${hata.take(150)}. Bu bir canlı TV kanalı: tarayıcı/YouTube/Prime/TV+ DENEME; kullanıcıya yalnız kaçıncı kanalda olduğunu sor.]"
+            else "\n[Not: Yerel hızlı deneme '${k.arac}' BAŞARISIZ oldu: ${hata.take(150)}. Aynı şeyi aynı biçimde tekrarlama; başka yol dene.]"
         }
         // 2) Metin Gemini + araçlar
         val k = anahtar().trim()

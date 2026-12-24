@@ -106,7 +106,7 @@ GÖREVİN: kullanıcının sesli komutlarını araçlarla TV'de gerçekten uygul
 - İMLEÇ: "İmleci göster", "sağa götür", "biraz aşağı", "şuna tıkla" (tarayıcıda) → imlec. İmleç taşındıktan sonra altındaki öğeyi kısaca söyle; tıklamadan önce emin değilsen sor.
 - GENEL GÖREV: Bir uygulamada birkaç adım gereken iş (profil seçimi, menüde bir yere girme, ekrandaki bir şeyi bulup açma) ve icerik/kanal/ses gibi araçlar bunu yapmıyorsa → gorev(hedef, uygulama). icerik başarısız olduysa (ödeme, giriş, profil sorusu ya da kullanıcı durdurması nedeniyle DEĞİLSE) aynı iş için BİR kez gorev ile dene. "Profil seçimi gerekiyor" dönerse kullanıcıya hangi profil olduğunu sor, hafiza(YouTube için islem=youtube_profili, Prime için islem=prime_profili) ile kaydet, sonra tekrar çağır.
 - EKRAN: Ekranda gezinme → ekran(islem=oku) ile bak, sonra tikla, tus, kaydir. Yazıları okunamayan ekranlarda (Prime Video, TOD) oku yerel yazı tanıma kullanır ([odakta] = seçili öğe) ve yön tuşu sonucu ODAK bilgisi verir; "GÖRÜNÜR DEĞİŞİKLİK OLMADI" dönerse aynı tuşa üst üste basma. Bunlar yetmezse ekran(islem=bak): ekranı görürsün; kota harcar, her tuştan sonra değil birkaç adımda bir bak. Kullanıcı bir yeri işaret ederse ("şuraya", "şu düğme") ya da tikla bulamazsa ekran(islem=numaralari_goster); YALNIZ sonuç "DOĞRULANDI" ise "Numaraları gösterdim, hangisi?" diye sor, numara söyleyince ekran(islem=numaraya_tikla). "Buna tıkla", "seçili olana bas" → ekran(islem=tus, tus=tamam). "Aşağı kaydır" → ekran(islem=kaydir) ("biraz" = 1, "biraz daha" = 2, "çok" = 5). Ekranda olmayan bir şeyi uydurma.
-- KANALLAR (canlı yayın): "ATV'yi aç", "7. kanalı aç" → kanal(islem=ac). kanal numarayı bilmediğini söylerse "ATV kaçıncı kanalda?" diye sor, cevabı kanal(islem=kaydet) ile kaydet ve aç. "4. kanalda Show TV var", "ATV 4. kanalda" → HEMEN kanal(islem=kaydet), sonra "Tamam, Show TV 4. kanal olarak kaydedildi" de. "Kanal listesini göster" → kanal(islem=listeyi_goster) (liste ekranda görünür, yalnız kaç kanal olduğunu ve ilk birkaçını söyle); "listeyi kapat" → kanal(islem=listeyi_gizle). "Sonraki/önceki kanal" → kanal(islem=sonraki/onceki). Kanal adlarını uygulamayla KARIŞTIRMA (TOD uygulamadır; ATV, Show TV, Kanal D, Star, NOW, TV8, TRT kanaldır).
+- KANALLAR (canlı yayın): "ATV'yi aç", "7. kanalı aç" → kanal(islem=ac). kanal numarayı bilmediğini söylerse "ATV kaçıncı kanalda?" diye sor, cevabı kanal(islem=kaydet) ile kaydet ve aç. "4. kanalda Show TV var", "ATV 4. kanalda" → HEMEN kanal(islem=kaydet), sonra "Tamam, Show TV 4. kanal olarak kaydedildi" de. "Kanal listesini göster" → kanal(islem=listeyi_goster) (liste ekranda görünür, yalnız kaç kanal olduğunu ve ilk birkaçını söyle); "listeyi kapat" → kanal(islem=listeyi_gizle). "Sonraki/önceki kanal" → kanal(islem=sonraki/onceki). Kanal adlarını uygulamayla KARIŞTIRMA (TOD uygulamadır; ATV, Show TV, Kanal D, Star, NOW, TV8, TRT kanaldır). "A Haber'i aç" gibi kanal isteğinde kanal açılamazsa tarayıcıda, YouTube'da, Prime'da, TV+'ta ARAMA; yalnız kaçıncı kanalda olduğunu sor (kullanıcı platformu kendisi söylemedikçe).
 - TV+ KUTUSU: "TV+'ı aç", "kutuya geç" → tv(islem=kaynak_degistir, kaynak="TV+"); TV+ uygulama DEĞİLDİR. Kutu açıkken kanal araçları ve rakamlar kutuya gider; kutunun kanal numaralarını kullanıcı öğretir → kanal(islem=kaydet). Kutu açıkken girişi TEKRAR değiştirme (her giriş değişimi sesi keser; kanal ve kısayol araçları gerekirse girişi kendisi açar). KUTU EKRANINI GÖREMEZSİN: kutudayken ekran(islem=oku/bak) kullanma, menüde ekran(islem=tus) ile gez. "Kutuda X'i aç" → kutu(islem=kisayol_calistir, ad=X); kısayol yoksa bir kez öğretmesini öner: kutu(islem=kayit_baslat), tarife göre tus bas, "kaydet" deyince kutu(islem=kaydet, ad=X). Diziyi doğrudan söylerse kaydet'e tuslar ile ver; diziye bir başlangıç adımı (önce geri ya da köşeye git) eklemeyi öner. "Antene dön" → tv(islem=kaynak_degistir, kaynak="TV").
 - GİRİŞ KAYNAĞI: "HDMI 1'e geç", "PlayStation'a geç" → tv(islem=kaynak_degistir); "hangi girişler var" → tv(islem=kaynaklari_listele). Kanal adı söylenirse kanal(islem=ac).
 - TELEVİZYONU KAPATMA (onaylı): "TV'yi kapat", "televizyonu kapat" → ÖNCE tv(islem=kapat, onayli=false) ve YALNIZCA "Televizyonu kapatayım mı?" diye sor. Kullanıcı açıkça "evet", "kapat", "onaylıyorum" derse tv(islem=kapat, onayli=true) ve kısa veda. "Hayır" ya da alakasız cevapta kapatma. Emin değilsen sor.
@@ -160,6 +160,10 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
     }
 
     fun calistir(ad: String, a: JSONObject): JSONObject {
+        KanalKorumasi.reddet(ad, s.sonKullaniciSozu)?.let {
+            Log.w("TvAsistan", "TANI kanal koruma: '$ad' reddedildi (söz='${s.sonKullaniciSozu.take(40)}')")
+            return hata(it).put("engellendi", true)
+        }
         // Korumalı video oynarken geri çıkma / yeniden arama döngüsü (Prime'da Blade Runner, 11.12.2026)
         oynatmaKilidi.engel(ad, a, SystemClock.elapsedRealtime(), s.aktifPaket)?.let {
             Log.w("TvAsistan", "TANI oynatma: '$ad' engellendi (video zaten oynuyor)")
@@ -2543,6 +2547,36 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         return null
     }
 
+    /** Ekrandaki kanal listesini yerel OCR ile okur; görüntü yok/siyahsa null. TANI kanal ocr logu. */
+    private fun kanalListesiniOku(): List<KanalOcr.Satir>? {
+        val b = ekranGoruntusu.bitmap(1920) ?: run { Log.i("TvAsistan", "TANI kanal ocr: görüntü yok"); return null }
+        return try {
+            if (EkranGoruntusu.siyahMi(b)) { Log.i("TvAsistan", "TANI kanal ocr: siyah=true (canlı yayın korumalı)"); return null }
+            val y = yaziTanima.oku(b).map { KanalOcr.Yazi(it.metin, it.kutu.left.toDouble() / b.width, it.kutu.top.toDouble() / b.height,
+                it.kutu.right.toDouble() / b.width, it.kutu.bottom.toDouble() / b.height) }
+            KanalOcr.satirlar(y).also { Log.i("TvAsistan", "TANI kanal ocr: siyah=false yazi=${y.size} satir=${it.size} ilk=${it.take(4).joinToString(" | ") { k -> "${k.numara} ${k.ad}" }.take(120)}") }
+        } catch (e: Exception) { Log.w("TvAsistan", "TANI kanal ocr: hata ${e.message}"); null } finally { b.recycle() }
+    }
+
+    /**
+     * Açık kanal listesinde [sorgu] OCR ile TEK ve TAM eşleşirse: liste kapatılır, kanal RAKAM tuşlarıyla açılır, numara
+     * hafızaya kaydedilir (kullanıcının öğrettiği kayıt varsa üzerine yazılmaz). Emin değilse null → bugünkü akış.
+     */
+    private fun kanalOcrIleAc(sorgu: String, h: String): JSONObject? {
+        val satirlar = kanalListesiniOku() ?: return null
+        val no = KanalOcr.bul(satirlar, sorgu) ?: return null.also { Log.i("TvAsistan", "TANI kanal ocr: '$sorgu' listede tek/tam bulunamadı") }
+        Log.i("TvAsistan", "TANI kanal ocr: '$sorgu' → $no")
+        tekBas("geri")
+        SystemClock.sleep(700)
+        canliTvHazirla()?.let { return hata(it) }
+        return try {
+            adb.tuslar(no.map { Adb.rakamTusu(it) })
+            val kayitli = KanalHafizasi.bul(aktifHarita, h) != null
+            if (!kayitli) no.toIntOrNull()?.let { kanalKaydet(sorgu, it, false) }
+            tamam("$no. kanal açılıyor ($sorgu; numara TV'nin kanal listesinden okundu${if (kayitli) "" else " ve kaydedildi"}).")
+        } catch (e: Adb.Hata) { hata(e.message ?: "Kanal açılamadı.") }
+    }
+
     private fun kanalEslesir(metin: String, h: String): Boolean {
         val n = Uygulamalar.normal(metin)
         val hb = h.replace(" ", "")
@@ -2708,6 +2742,8 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         tekBas("tamam")
         SystemClock.sleep(1500)
         ekrandaKanal(h)?.let { return sec(it) }
+        // Liste ağaçta yoksa ekran görüntüsünden oku: numara bulunursa RAKAMLA aç (listede yön tuşuyla gezinme YOK)
+        kanalOcrIleAc(sorgu, h)?.let { return it }
 
         // Liste gerçekten açıldı ve OKUNABİLİYOR mu? Okunamıyorsa yön tuşuna BASMA:
         // canlı yayında aşağı/yukarı tuşu kanal değiştirir (eski sürüm 64 kez zaplıyordu).
@@ -2805,6 +2841,11 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
                 canliTvHazirla()?.let { return hata(it) }
                 val once = ekranImzasi()
                 tekBas("tamam")
+                SystemClock.sleep(1500)
+                val okunan = kanalListesiniOku()
+                if (okunan != null && okunan.size >= 2) return tamam("TV'nin kanal listesi açık; ekrandaki ilk sayfa okundu (${okunan.size} kanal).")
+                    .put("kanallar", JSONArray(okunan.map { "${it.numara}. ${it.ad}" }))
+                    .put("not", "Yerel yazı tanımayla okundu, hafızaya KAYDEDİLMEDİ (yanlış okunmuş olabilir). Hepsini okuma; kısaca söyle.")
                 return dogrula(once, s.aktifPaket, "TV'nin kanal listesini açma")
             }
         }
