@@ -92,4 +92,70 @@ class UygulamaNotlariTest {
         assertEquals("kaydır asagi", GorselGezgin.kisaEylem(GorselGezgin.Eylem.Kaydir("asagi")))
         assertEquals("bekle", GorselGezgin.kisaEylem(GorselGezgin.Eylem.Bekle))
     }
+
+    // ───── 24.12.2026: doğrulanmış başarısızlık uyarısı, 30 gün, sürüm ─────
+    private val gun = 24L * 3600 * 1000
+
+    @Test fun nesnelBasarisizlikUyariOlur() {
+        assertTrue(notlar.uyariKaydet("com.a", "dizi aç", listOf("sag×7", "tamam×1"), "ekran_degismedi", 10))
+        val m = notlar.istemMetni("com.a")
+        assertTrue(m, m.contains("UYARI") && m.contains("İŞE YARAMADI") && m.contains("ekran 3 adım değişmedi") && m.contains("sag×7 › tamam×1"))
+    }
+
+    @Test fun ogrenilmemesiGerekenlerKaydedilmez() {
+        // doğrulanamadı / iptal / ağ / güvenlik / modelin "olmuyor"u → basarisizlikTuru null ya da bilinmeyen tür
+        for (tur in listOf(null, "olmuyor", "iptal", "ag", "guvenlik", "dogrulanamadi"))
+            assertFalse(tur.toString(), notlar.uyariKaydet("com.a", "aç", listOf("tamam×1"), tur, 10))
+        assertFalse(notlar.uyariKaydet("com.a", "aç", emptyList(), "adim_siniri", 10))   // dizi yoksa ders yok
+        assertEquals("", notlar.istemMetni("com.a"))
+    }
+
+    @Test fun ayniHataTekrarlanincaSayacArtar() {
+        notlar.uyariKaydet("com.a", "aç", listOf("asagi×3"), "adim_siniri", 10)
+        notlar.uyariKaydet("com.a", "aç", listOf("asagi×3"), "adim_siniri", 20)
+        val satir = notlar.istemMetni("com.a").lines().filter { it.contains("UYARI") }
+        assertEquals(1, satir.size); assertTrue(satir[0], satir[0].contains("2 kez"))
+    }
+
+    @Test fun enCokIkiUyariEnYeniBasta() {
+        for (i in 1..4) notlar.uyariKaydet("com.a", "hedef $i", listOf("tamam×$i"), "hakem_reddetti", i.toLong())
+        val satir = notlar.istemMetni("com.a").lines().filter { it.contains("UYARI") }
+        assertEquals(UygulamaNotlari.EN_COK_UYARI, satir.size)
+        assertTrue(satir[0].contains("hedef 4")); assertFalse(satir.any { it.contains("hedef 1") })
+    }
+
+    @Test fun basaridanSonraAyniHedefinUyarisiSilinir() {
+        notlar.uyariKaydet("com.a", "aç", listOf("asagi×3"), "ekran_degismedi", 10)
+        notlar.uyariKaydet("com.a", "başka", listOf("sol×1"), "ekran_degismedi", 11)
+        notlar.kaydet("com.a", "aç", listOf("sag×2", "tamam×1"), 12)
+        val m = notlar.istemMetni("com.a")
+        assertFalse(m, m.contains("UYARI: geçen sefer 'aç'"))
+        assertTrue(m.contains("UYARI: geçen sefer 'başka'"))
+        assertTrue(m.contains("işe yarayan yol: sag×2 › tamam×1"))
+    }
+
+    @Test fun otuzGundenEskiKullanilmazVeSilinir() {
+        notlar.kaydet("com.a", "eski", listOf("tamam×1"), 0)
+        notlar.uyariKaydet("com.a", "eski uyarı", listOf("sol×1"), "adim_siniri", 0)
+        assertEquals("", notlar.istemMetni("com.a", simdi = 31 * gun))          // okurken kullanılmaz
+        assertTrue(notlar.istemMetni("com.a", simdi = 29 * gun).contains("eski"))
+        notlar.kaydet("com.a", "yeni", listOf("tamam×2"), 31 * gun)           // yazarken bayatlar silinir
+        val m = notlar.istemMetni("com.a")
+        assertFalse(m, m.contains("'eski'") || m.contains("eski uyarı")); assertTrue(m.contains("yeni"))
+    }
+
+    @Test fun surumDegisinceEskiNotlarKullanilmaz() {
+        notlar.kaydet("com.a", "aç", listOf("tamam×1"), 10, surum = "100")
+        notlar.uyariKaydet("com.a", "kapat", listOf("geri×1"), "adim_siniri", 11, surum = "100")
+        assertTrue(notlar.istemMetni("com.a", surum = "100").contains("aç"))
+        assertEquals("", notlar.istemMetni("com.a", surum = "101"))              // güncellendi: menü değişmiş olabilir
+        notlar.kaydet("com.a", "yeni yol", listOf("sag×1"), 12, surum = "101")   // yeni sürümde eski kayıt atılır
+        val m = notlar.istemMetni("com.a", surum = "101")
+        assertTrue(m.contains("yeni yol")); assertFalse(m.contains("'aç'") || m.contains("kapat"))
+    }
+
+    @Test fun ekranYazisiSaklanmazYalnizEylemVeHedef() {
+        notlar.uyariKaydet("com.a", "aç", listOf("tamam×1"), "hakem_reddetti", 10)
+        assertFalse(depo.contains("gozlem")); assertTrue(depo.contains("\"tur\":\"hakem_reddetti\""))
+    }
 }

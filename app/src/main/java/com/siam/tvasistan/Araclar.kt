@@ -1570,7 +1570,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             bildir = { m -> Log.i("TvAsistan", "Görsel gezinme: $m") },
             ogeler = { gezginOgeleri() },
             profilTercihi = { if (s.aktifPaket?.contains("amazon", true) == true) ayar.primeProfili else ayar.youtubeProfili },
-            uygulamaNotu = { uygulamaNotlari.istemMetni(s.aktifPaket) },
+            uygulamaNotu = { s.aktifPaket.let { p -> uygulamaNotlari.istemMetni(p, System.currentTimeMillis(), paketSurumu(p)) } },
             yaziOku = { b -> yaziTanima.oku(b).map { GorselGezgin.OcrSatir(it.metin, it.kutu.left, it.kutu.top, it.kutu.right, it.kutu.bottom) } },
         )
     }
@@ -1583,10 +1583,21 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
 
     /** Hakemin doğruladığı başarıdan sonra yolu not eder (genel görevlerde; özel Prime/YouTube yolları not tutmaz). */
     private fun yoluNotEt(paket: String?, hedef: String, r: GorselGezgin.Sonuc) {
-        if (!r.basarili || paket == null || r.eylemler.isEmpty()) return
-        try { uygulamaNotlari.kaydet(paket, hedef, r.eylemler, System.currentTimeMillis()) }
-        catch (e: Exception) { Log.w("TvAsistan", "Uygulama notu yazılamadı: ${e.message}") }
+        if (paket == null || r.eylemler.isEmpty()) return
+        try {
+            if (r.basarili) uygulamaNotlari.kaydet(paket, hedef, r.eylemler, System.currentTimeMillis(), paketSurumu(paket))
+            // Yalnız nesnel başarısızlık (ekran değişmedi / hakem reddetti / adım sınırı) uyarı olur; doğrulanamadı, iptal, ağ ASLA
+            else if (!r.dogrulanamadi && uygulamaNotlari.uyariKaydet(paket, hedef, r.eylemler, r.basarisizlikTuru, System.currentTimeMillis(), paketSurumu(paket)))
+                Log.i("TvAsistan", "TANI not: uyarı paket=$paket tur=${r.basarisizlikTuru} eylem=${r.eylemler.size}")
+        } catch (e: Exception) { Log.w("TvAsistan", "Uygulama notu yazılamadı: ${e.message}") }
     }
+
+    /** Uygulama sürümü (güncellenince eski notlar kullanılmaz); okunamazsa boş (sürüm denetimi yapılmaz). */
+    private fun paketSurumu(paket: String?): String = try {
+        if (paket.isNullOrBlank()) "" else s.packageManager.getPackageInfo(paket, 0).let { pi ->
+            if (android.os.Build.VERSION.SDK_INT >= 28) pi.longVersionCode.toString() else @Suppress("DEPRECATION") pi.versionCode.toString()
+        }
+    } catch (_: Exception) { "" }
 
     // ---- FİLM AÇ: nerede yasal yayında (JustWatch) → karar → aç → oynat (görsel gezinme) → yapay zekayla doğrula
     private fun filmAc(ad: String, fragman: Boolean): JSONObject {
