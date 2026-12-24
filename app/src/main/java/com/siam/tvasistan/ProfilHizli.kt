@@ -1,0 +1,48 @@
+package com.siam.tvasistan
+
+/**
+ * PROFİL EKRANINDA YEREL HIZLI YOL (24.12.2026): "Kim izliyor?" ekranı ve profil adları ekranda YAZI olarak durur; yerel
+ * OCR okur, odak yön tuşlarıyla ada götürülür. Gemini çağrısı yok. KURAL: yalnız EMİN olunca; aksi halde çağıran bugünkü
+ * Gemini'li yola döner. Tamam'dan ÖNCE odaktaki yazı aranan adla TAM eşleşmeli (Çocuklar / Profil ekle seçilemez).
+ * Koordinatlar ekran oranıdır (0..1). Android'siz, birim testli.
+ */
+object ProfilHizli {
+    data class Yazi(val metin: String, val x0: Double, val y0: Double, val x1: Double, val y1: Double) {
+        val cx get() = (x0 + x1) / 2
+        val cy get() = (y0 + y1) / 2
+    }
+
+    private val BASLIK = Regex("\\bkim izliyor\\b|\\bwho s watching\\b|\\bwhos watching\\b|\\bprofil(inizi|ini)? sec|\\bwho is watching\\b")
+
+    /** Ekranda profil seçim başlığı var mı? */
+    fun profilEkraniMi(l: List<Yazi>): Boolean = l.any { BASLIK.containsMatchIn(Uygulamalar.normal(it.metin)) }
+
+    /** Aranan profil adının yazısı: TEK ve TAM (normalize) eşleşme olmalı; birden çok ya da hiç yoksa null. */
+    fun hedef(l: List<Yazi>, ad: String): Yazi? {
+        val a = Uygulamalar.normal(ad)
+        if (a.isEmpty()) return null
+        val es = l.filter { Uygulamalar.normal(it.metin) == a }
+        return es.singleOrNull()
+    }
+
+    /** Odak kutusu hedef adı kapsıyor mu (ad çoğu zaman simgenin ALTINDA: kutu + yüksekliğinin %60'ı aşağı pay). */
+    fun odakHedefte(k: PrimeKart.Kutu, h: Yazi): Boolean {
+        val pay = (k.y1 - k.y0) * 0.6
+        return h.cx in (k.x0 - 0.01)..(k.x1 + 0.01) && h.cy in (k.y0 - 0.02)..(k.y1 + pay)
+    }
+
+    /** Hedefe giden tuş; odak zaten hedefteyse null. */
+    fun tus(k: PrimeKart.Kutu, h: Yazi): String? = when {
+        odakHedefte(k, h) -> null
+        h.cx > k.x1 -> "sag"
+        h.cx < k.x0 -> "sol"
+        h.cy > k.y1 -> "asagi"
+        else -> "yukari"
+    }
+
+    /** Odak kutusunun (aşağı paylı) içinden okunan yazılarda aranan ad TAM olarak var mı? Tamam'dan önceki son kontrol. */
+    fun odaktaAdVar(odakYazilari: List<String>, ad: String): Boolean {
+        val a = Uygulamalar.normal(ad)
+        return a.isNotEmpty() && odakYazilari.any { Uygulamalar.normal(it) == a }
+    }
+}

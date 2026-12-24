@@ -708,6 +708,11 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
 
     private fun primeProfilGec(gorunenAd: String, aranan: String = ""): String? {
         primeProfilSecildi = false
+        // Önce yerel hızlı yol (yalnız kayıtlı tercih varsa: hangi profilin seçileceği kuralı DEĞİŞMEZ); olmazsa bugünkü yol
+        if (ayar.primeProfili.isNotBlank() && profilHizliSec(ayar.primeProfili, gorunenAd) == ProfilHizliSonuc.SECILDI) {
+            primeProfilSecildi = true
+            return null
+        }
         val profiller = gorselGezgin.profilEkrani(gorunenAd) ?: return null
         val k = com.siam.tvasistan.arastirma.YouTubeSecici.profilKarari(profiller, ayar.primeProfili)
         Log.i("TvAsistan", "TANI prime profil: görünen=$profiller tercih=${ayar.primeProfili.ifBlank { "-" }} seçilecek=${k.ad ?: "-"}")
@@ -724,6 +729,81 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         if (!g.basarili && !g.dogrulanamadi && gorselGezgin.profilEkrani(gorunenAd) != null) return "$gorunenAd profil ekranında '$ad' seçilemedi: ${g.mesaj.take(120)}$ACILMADI"
         primeProfilSecildi = true
         return null
+    }
+
+    private enum class ProfilHizliSonuc { EKRAN_YOK, SECILDI, OLMADI }
+
+    /**
+     * "Kim izliyor?" ekranında [ad] profilini GEMİNİ'SİZ seçmeyi dener (ProfilHizli; 24.12.2026). Yerel OCR başlığı ve adı
+     * okur, odak yön tuşlarıyla ölçülerek ada götürülür; tamam'dan ÖNCE odaktaki yazı adla TAM eşleşmeli. En ufak şüphede
+     * tamam'a basılmaz ve OLMADI döner: çağıran bugünkü Gemini'li yola geçer. EKRAN_YOK: başlık okunmadı (yine bugünkü yol).
+     */
+    private fun profilHizliSec(ad: String, uygulama: String): ProfilHizliSonuc {
+        val bas = SystemClock.elapsedRealtime()
+        var basilan = 0
+        fun bitir(r: ProfilHizliSonuc, neden: String): ProfilHizliSonuc {
+            Log.i("TvAsistan", "TANI profil hizli ($uygulama): sonuc=$r neden=$neden tus=$basilan ms=${SystemClock.elapsedRealtime() - bas}")
+            return r
+        }
+        fun oku(): List<ProfilHizli.Yazi>? {
+            val b = ekranGoruntusu.bitmap(1920) ?: return null
+            return try {
+                yaziTanima.oku(b).map { ProfilHizli.Yazi(it.metin, it.kutu.left.toDouble() / b.width, it.kutu.top.toDouble() / b.height,
+                    it.kutu.right.toDouble() / b.width, it.kutu.bottom.toDouble() / b.height) }
+            } finally { b.recycle() }
+        }
+        /** Odak kutusu (adın durduğu alt pay dahil) içindeki yazılar. */
+        fun odakYazilari(k: PrimeKart.Kutu): List<String>? {
+            val b = ekranGoruntusu.bitmap(1920) ?: return null
+            return try {
+                val x0 = ((k.x0 - 0.01) * b.width).toInt().coerceIn(0, b.width - 1)
+                val y0 = ((k.y0 - 0.02) * b.height).toInt().coerceIn(0, b.height - 1)
+                val x1 = ((k.x1 + 0.01) * b.width).toInt().coerceIn(x0 + 1, b.width)
+                val y1 = ((k.y1 + (k.y1 - k.y0) * 0.6) * b.height).toInt().coerceIn(y0 + 1, b.height)
+                val kirp = android.graphics.Bitmap.createBitmap(b, x0, y0, x1 - x0, y1 - y0)
+                try { yaziTanima.oku(kirp).map { it.metin } } finally { kirp.recycle() }
+            } finally { b.recycle() }
+        }
+        if (ad.isBlank()) return bitir(ProfilHizliSonuc.EKRAN_YOK, "ad yok")
+        val ilk = try { oku() } catch (e: Exception) { null } ?: return bitir(ProfilHizliSonuc.EKRAN_YOK, "okunamadı")
+        if (!ProfilHizli.profilEkraniMi(ilk)) return bitir(ProfilHizliSonuc.EKRAN_YOK, "başlık yok")
+        val hedef = ProfilHizli.hedef(ilk, ad) ?: return bitir(ProfilHizliSonuc.OLMADI, "ad ekranda tek ve tam değil")
+        var once = ekranGoruntusu.bitmap(640) ?: return bitir(ProfilHizliSonuc.OLMADI, "görüntü yok")
+        try {
+            var odak: PrimeKart.Kutu? = null
+            var ilkTus = if (hedef.cx < 0.5) "sol" else "sag"
+            var yonDegisti = false
+            for (adim in 1..8) {
+                if (gorselGezgin.iptalEdildi) return bitir(ProfilHizliSonuc.OLMADI, "iptal")
+                val o = odak
+                if (o != null && ProfilHizli.odakHedefte(o, hedef)) {
+                    val yazilar = try { odakYazilari(o) } catch (e: Exception) { null } ?: return bitir(ProfilHizliSonuc.OLMADI, "son kontrol okunamadı")
+                    if (!ProfilHizli.odaktaAdVar(yazilar, ad)) return bitir(ProfilHizliSonuc.OLMADI, "odakta ad yok (${yazilar.take(3).joinToString().take(60)})")
+                    if (!tekBas("tamam")) return bitir(ProfilHizliSonuc.OLMADI, "tamam basılamadı")
+                    basilan++
+                    repeat(4) {
+                        SystemClock.sleep(900)
+                        val l = try { oku() } catch (e: Exception) { null }
+                        if (l != null && !ProfilHizli.profilEkraniMi(l)) return bitir(ProfilHizliSonuc.SECILDI, "ekran kapandı")
+                    }
+                    return bitir(ProfilHizliSonuc.OLMADI, "tamam sonrası ekran kapanmadı")
+                }
+                val t = if (o == null) ilkTus else ProfilHizli.tus(o, hedef) ?: return bitir(ProfilHizliSonuc.OLMADI, "tuş belirsiz")
+                if (!tekBas(t)) return bitir(ProfilHizliSonuc.OLMADI, "tuş basılamadı")
+                basilan++
+                SystemClock.sleep(450)
+                val sonra = ekranGoruntusu.bitmap(640) ?: return bitir(ProfilHizliSonuc.OLMADI, "görüntü yok")
+                val (r, k) = primeOdak(once, sonra)
+                once.recycle(); once = sonra
+                when {
+                    r.durum == OdakBulucu.Durum.SAYFA_DEGISTI -> return bitir(ProfilHizliSonuc.OLMADI, "sayfa değişti")
+                    k != null -> odak = k
+                    r.durum == OdakBulucu.Durum.DEGISMEDI && o == null && !yonDegisti -> { yonDegisti = true; ilkTus = if (ilkTus == "sag") "sol" else "sag" }
+                    else -> return bitir(ProfilHizliSonuc.OLMADI, "odak ölçülemedi (${r.durum})")
+                }
+            }
+            return bitir(ProfilHizliSonuc.OLMADI, "tuş sınırı")
+        } finally { try { once.recycle() } catch (_: Exception) {} }
     }
 
     private fun primeAramaSayfasiMi(aranan: String): Boolean {
@@ -1425,7 +1505,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
 
     /** "Kim izliyor?" ekranında ADI BELLİ profili seçer (hangi profilin seçileceğine YouTubeSecici.profilKarari karar verir). */
     private fun youtubeProfilSec(ad: String): Boolean =
-        gorselGezgin.yurut("YouTube 'Kim izliyor?' ekranındasın: '$ad' profilini seç (odak çerçevesini yön tuşlarıyla '$ad' üzerine getir ve " +
+        profilHizliSec(ad, "YouTube") == ProfilHizliSonuc.SECILDI || gorselGezgin.yurut("YouTube 'Kim izliyor?' ekranındasın: '$ad' profilini seç (odak çerçevesini yön tuşlarıyla '$ad' üzerine getir ve " +
             "tamam'a bas). Başka profile, Misafir'e, Çocuklar'a ya da Hesap ekle'ye BASMA. Profil seçilip ekran değişince bitti.", 6)
             .let { it.basarili || it.dogrulanamadi }   // ara adım: çağıran ekranı yeniden kontrol eder
 
