@@ -48,6 +48,8 @@ class HizliYol(
     private var turdaModelAraciGeldi = false
     private var turdaYerelCalisti = false
     private val kayitlar = ArrayDeque<Kayit>()
+    /** Modelin son araç çağrıları (ad, zaman): girdi dökümü araç çağrısından SONRA gelirse yerel iş tekrar etmesin. */
+    private val modelCagrilari = ArrayDeque<Pair<String, Long>>()
 
     private val denetle = Runnable { sozBitti() }
 
@@ -81,6 +83,13 @@ class HizliYol(
         val secim: Pair<HizliKomut.Komut, Kayit> = synchronized(kilit) {
             if (turdaModelAraciGeldi || turdaYerelCalisti) return
             val k = HizliKomut.coz(sonMetin) ?: return
+            // 25.12.2026: Gemini aracı çağırdı, döküm sonra geldi, yeni tur bayrağı sıfırlandı → kanal iki kez açılıyordu
+            val simdi = SystemClock.elapsedRealtime()
+            modelCagrilari.removeAll { simdi - it.second > GECERLILIK_MS }
+            if (modelCagrilari.any { it.first == k.arac }) {
+                Log.i(ETIKET, "TANI hızlı yol: '${sonMetin.take(40)}' → ${k.arac} ATLANDI (model bunu az önce zaten çağırdı)")
+                return
+            }
             turdaYerelCalisti = true
             val y = Kayit(k.arac, k.args, SystemClock.elapsedRealtime())
             kayitlar.addLast(y)
@@ -105,6 +114,8 @@ class HizliYol(
     fun modelCagrisi(arac: String, args: JSONObject): JSONObject? {
         val kayit: Kayit = synchronized(kilit) {
             turdaModelAraciGeldi = true
+            modelCagrilari.addLast(arac to SystemClock.elapsedRealtime())
+            while (modelCagrilari.size > 20) modelCagrilari.removeFirst()
             ana.removeCallbacks(denetle)
             val simdi = SystemClock.elapsedRealtime()
             kayitlar.removeAll { simdi - it.zaman > GECERLILIK_MS }
@@ -113,7 +124,11 @@ class HizliYol(
         }
         // Farklı istekte de yerel işin bitmesi beklenir: yoksa geç biten eski iş, yeni isteğin üstüne yazabilir
         if (!kayit.bitti.await(YEREL_BEKLEME_MS, TimeUnit.MILLISECONDS)) return null
-        if (!HizliKomut.ayniIstek(arac, kayit.args, args)) {
+        // "ATV" yerelde 363 olarak açıldı, model "363" dedi: aynı kanal (numara sonuçta)
+        val ayniNumara = arac == "kanal_ac" && args.optString("kanal").trim().let { m ->
+            m.isNotEmpty() && m.all { it.isDigit() } && kayit.sonuc?.optString("numara") == m.trimStart('0')
+        }
+        if (!ayniNumara && !HizliKomut.ayniIstek(arac, kayit.args, args)) {
             synchronized(kilit) { kayitlar.removeAll { it.arac == arac } }
             Log.i(ETIKET, "TANI hızlı yol: model FARKLI istek gönderdi ($arac ${kayit.args} → $args), çalıştırılıyor")
             return null

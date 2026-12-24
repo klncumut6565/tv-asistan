@@ -2577,7 +2577,8 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             return "Canlı TV'ye geçemedim (öndeki uygulama: ${aktifUygulamaAdi()}). Kanal tuşu gönderilmedi; 'açtım' DEME."
         }
         Log.i("TvAsistan", "TANI kanal hazırla: canlı TV önde (${b * 200} ms)")
-        SystemClock.sleep(1500)
+        // Uygulamadan yeni geçildi: yayın başlarken ilk rakam yutulmasın (63 açılıyordu)
+        SystemClock.sleep(2500)
         return null
     }
 
@@ -2604,7 +2605,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         SystemClock.sleep(700)
         canliTvHazirla()?.let { return hata(it) }
         return try {
-            adb.tuslar(no.map { Adb.rakamTusu(it) })
+            kanalRakamiGonder(no, "ocr")
             val kayitli = KanalHafizasi.bul(aktifHarita, h) != null
             if (!kayitli) no.toIntOrNull()?.let { kanalKaydet(sorgu, it, false) }
             tamam("$no. kanal açılıyor ($sorgu; numara TV'nin kanal listesinden okundu${if (kayitli) "" else " ve kaydedildi"}).")
@@ -2620,11 +2621,23 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
     private fun ekrandaKanal(h: String): Oge? =
         ogeler().filter { kanalEslesir(it.metin, h) }.minByOrNull { it.metin.length }
 
+    private val kanalRakamKilidi = KanalRakamKilidi()
+
+    /** Kanal rakamlarını gönderir; aynı numara az önce gönderildiyse (çift çağrı) GÖNDERMEZ. TANI kanal rakam logu. */
+    private fun kanalRakamiGonder(numara: String, kaynak: String) {
+        if (!kanalRakamKilidi.izinVer(numara, SystemClock.elapsedRealtime())) {
+            Log.i("TvAsistan", "TANI kanal rakam: hedef=$numara kaynak=$kaynak atlandı=evet (aynı numara ${KanalRakamKilidi.PENCERE_MS / 1000} sn içinde zaten gönderildi)")
+            return
+        }
+        adb.tuslar(numara.map { Adb.rakamTusu(it) })
+        Log.i("TvAsistan", "TANI kanal rakam: hedef=$numara kaynak=$kaynak atlandı=hayır önde=${gercekPencerePaketi()}")
+    }
+
     private fun numarayaGec(numara: String, ad: String?): JSONObject {
         canliTvHazirla()?.let { return hata(it) }
         return try {
-            adb.tuslar(numara.map { Adb.rakamTusu(it) })
-            tamam("$numara. kanal açılıyor${if (ad != null) " ($ad)" else ""}.")
+            kanalRakamiGonder(numara, "hafıza")
+            tamam("$numara. kanal açılıyor${if (ad != null) " ($ad)" else ""}.").put("numara", numara)
         } catch (e: Adb.Hata) {
             hata(e.message ?: "Kanal açılamadı.")
         }
@@ -2754,9 +2767,9 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         if (numara != null) {
             canliTvHazirla()?.let { return hata(it) }
             return try {
-                adb.tuslar(numara.map { Adb.rakamTusu(it) })
+                kanalRakamiGonder(numara, "numara")
                 val ad = aktifHarita.entries.firstOrNull { it.value == numara && it.key != numara }?.key
-                tamam("$numara. kanal açılıyor${if (ad != null) " ($ad)" else ""}.")
+                tamam("$numara. kanal açılıyor${if (ad != null) " ($ad)" else ""}.").put("numara", numara)
             } catch (e: Adb.Hata) {
                 hata(e.message ?: "Kanal açılamadı.")
             }
