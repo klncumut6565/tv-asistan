@@ -2,6 +2,7 @@ package com.siam.tvasistan
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -125,5 +126,14 @@ class MacSonuclariHizliYolTest {
         listOf("Bugün hangi maçlar var", "Maçı aç", "Sonuçları göster", "Maç sonuçlarını anlat",
             "Amed maçı kaç kaç", "YouTube'da maç özetini aç", "Maç sonuçlarını söyle")
             .forEach { assertEquals(it, false, k(it) == url) }
+    }
+
+    // 25.12.2026: uygulamadayken "televizyonu aç" TV'nin kendi canlı yayınına döner; "TV+'ı aç" kutudur, bu değil
+    @Test fun canliTvyeDonus() {
+        for (m in listOf("Televizyonu aç", "TV'yi aç", "tvyi aç", "canlı TV'ye geç", "canlı yayına geç", "kanallara dön", "antene geç"))
+            assertEquals(m, "canli_tv_ac", HizliKomut.coz(m)?.arac)
+        for (m in listOf("TV+'ı aç", "TV plus'ı aç", "televizyonu kapat", "ATV'yi aç", "TV8'i aç"))
+            assertNotEquals(m, "canli_tv_ac", HizliKomut.coz(m)?.arac)
+        assertEquals("kanal_ac", HizliKomut.coz("ATV'yi aç")?.arac)
     }
 }

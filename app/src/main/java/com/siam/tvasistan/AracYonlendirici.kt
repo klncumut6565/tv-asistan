@@ -33,7 +33,7 @@ object AracYonlendirici {
         "ekran" to listOf("oku", "bak", "tikla", "yaz", "tus", "kaydir", "numaralari_goster", "numaraya_tikla"),
         "tarayici" to listOf("google_ara", "adres_ac", "sonuclari_listele", "sonucu_ac", "sonraki_sonuc", "onceki_sonuc",
             "secili_sonucu_ac", "sayfada_oynat", "video_oynat", "tam_ekran", "buyut", "kucult"),
-        "kanal" to listOf("ac", "sonraki", "onceki", "kaydet", "sil", "listeyi_goster", "listeyi_gizle", "tv_listesi"),
+        "kanal" to listOf("ac", "sonraki", "onceki", "kaydet", "sil", "listeyi_goster", "listeyi_gizle", "tv_listesi", "canli_tv"),
         "tv" to listOf("kaynak_degistir", "kaynaklari_listele", "kapat", "uyku_kur", "uyku_iptal", "uyku_durum", "durum", "guncelle", "ayarlar"),
         "kutu" to listOf("kisayol_calistir", "kayit_baslat", "kaydet", "sil", "listele", "giris_ayarla"),
         "bilgi" to listOf("mac", "arastir", "doviz", "hava", "saat"),
@@ -110,6 +110,7 @@ object AracYonlendirici {
                 "listeyi_goster" -> c("kanal_listesi", JSONObject().put("islem", "goster"))
                 "listeyi_gizle" -> c("kanal_listesi", JSONObject().put("islem", "gizle"))
                 "tv_listesi" -> c("kanal_listesi", JSONObject().put("islem", "tv"))
+                "canli_tv" -> c("canli_tv_ac")
                 else -> c(GECERSIZ)
             }
             "tv" -> when (islem) {
@@ -215,7 +216,7 @@ object AracYonlendirici {
         "sayfada_oynat" to "tarayici(islem=sayfada_oynat)", "video_oynat" to "tarayici(islem=video_oynat)",
         "video_tam_ekran" to "tarayici(islem=tam_ekran)", "sayfa_boyutu" to "tarayici(islem=buyut/kucult)",
         "kanal_ac" to "kanal(islem=ac)", "kanal_degistir" to "kanal(islem=sonraki/onceki)", "kanal_kaydet" to "kanal(islem=kaydet)",
-        "kanal_listesi" to "kanal(islem=listeyi_goster)",
+        "kanal_listesi" to "kanal(islem=listeyi_goster)", "canli_tv_ac" to "kanal(islem=canli_tv)",
         "kaynak_degistir" to "tv(islem=kaynak_degistir)", "kaynaklari_listele" to "tv(islem=kaynaklari_listele)", "tv_kapat" to "tv(islem=kapat)",
         "uyku_zamanlayicisi" to "tv(islem=uyku_kur)", "cihaz_durumu" to "tv(islem=durum)", "guncelle" to "tv(islem=guncelle)",
         "ayarlari_ac" to "tv(islem=ayarlar)",

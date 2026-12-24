@@ -81,9 +81,9 @@ object AracTanimi {
                 P("metin", "STRING", "oge için ekrandaki yazı (link/düğme adı)"),
                 P("mod", "STRING", "İsteğe bağlı: kullanıcı açıkça isterse fare ya da el", listOf("fare", "el"))
             ), listOf("islem")))
-        .put(fn("kanal", "Canlı yayın TV kanalları (ATV, Show TV, TRT 1, Kanal D...; TV+ kutusu açıkken kutunun kanalları). ac: kanal adı/numarası açar; sonraki/onceki: kanal değiştirir; kaydet: kanalın numarasını KALICI kaydeder ('4. kanalda Show TV var' → HEMEN kaydet); sil: kaydı siler; listeyi_goster / listeyi_gizle: Jülide'nin kayıtlı kanal listesi; tv_listesi: TV'nin kendi kanal listesi.",
+        .put(fn("kanal", "Canlı yayın TV kanalları (ATV, Show TV, TRT 1, Kanal D...; TV+ kutusu açıkken kutunun kanalları). ac: kanal adı/numarası açar; sonraki/onceki: kanal değiştirir; kaydet: kanalın numarasını KALICI kaydeder ('4. kanalda Show TV var' → HEMEN kaydet); sil: kaydı siler; listeyi_goster / listeyi_gizle: Jülide'nin kayıtlı kanal listesi; tv_listesi: TV'nin kendi kanal listesi; canli_tv: bir uygulamanın içindeyken TV'nin kendi canlı yayınına dön ('televizyonu aç', 'canlı TV'ye geç'). Kanallar TV'nin KENDİ yayınında açılır; TV+ kutusuna yalnız kullanıcı 'kutu'/'TV+' derse.",
             listOf(
-                P("islem", "STRING", "Ne yapılacak", listOf("ac", "sonraki", "onceki", "kaydet", "sil", "listeyi_goster", "listeyi_gizle", "tv_listesi")),
+                P("islem", "STRING", "Ne yapılacak", listOf("ac", "sonraki", "onceki", "kaydet", "sil", "listeyi_goster", "listeyi_gizle", "tv_listesi", "canli_tv")),
                 P("kanal", "STRING", "Kanal adı ya da numarası, kullanıcının söylediği gibi"),
                 P("numara", "INTEGER", "kaydet: kanal numarası"),
                 P("adet", "INTEGER", "sonraki/onceki: kaç kanal (varsayılan 1)")
@@ -259,6 +259,7 @@ object AracTanimi {
         .put(fn("unut", "Kullanıcı 'bunu unut', '... bilgisini sil', 'hatırladıklarını sil' derse kaydedilmiş bilgiyi siler. 'hepsi' tüm kayıtları siler (önce kullanıcıya emin olup olmadığını sor).",
             listOf(P("aranan", "STRING", "Silinecek kaydın içinde geçen kelime(ler) ya da 'hepsi'")), listOf("aranan")))
         .put(fn("hatirladiklarim", "Kullanıcı 'beni hakkımda ne hatırlıyorsun', 'neleri kaydettin' derse kalıcı bellekteki kayıtları döndürür.", listOf(), listOf()))
+        .put(fn("canli_tv_ac", "TV'nin KENDİ canlı yayınına (anten/uydu) geçer; bir uygulamanın içindeyken 'televizyonu aç', 'canlı TV'ye geç'.", emptyList()))
         .put(fn("kanal_listesi", "Kanal listesini EKRANDA gösterir. goster: Jülide'nin öğrendiği (kaydedilen) kanalları numaralarıyla ekrana yazar ve listeyi döndürür; gizle: listeyi kapatır; tv: TV'nin kendi kanal listesini açar (canlı yayın + Tamam).",
             listOf(P("islem", "STRING", "goster (varsayılan), gizle ya da tv", listOf("goster", "gizle", "tv"))), listOf("islem")))
         .put(fn("kanal_kaydet", "Bir kanal adının kanal numarasını KALICI olarak hatırlar (ör. ATV = 4). 'Birinci kanalda TRT 1 var', '4. kanalda Show TV var', 'ATV 4. kanalda' gibi sözlerde HEMEN kullan; sonra 'Show TV'yi aç' denince o numara açılır. sil=true ile kaydı siler.",

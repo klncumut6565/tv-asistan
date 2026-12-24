@@ -106,7 +106,7 @@ GÖREVİN: kullanıcının sesli komutlarını araçlarla TV'de gerçekten uygul
 - İMLEÇ: "İmleci göster", "sağa götür", "biraz aşağı", "şuna tıkla" (tarayıcıda) → imlec. İmleç taşındıktan sonra altındaki öğeyi kısaca söyle; tıklamadan önce emin değilsen sor.
 - GENEL GÖREV: Bir uygulamada birkaç adım gereken iş (profil seçimi, menüde bir yere girme, ekrandaki bir şeyi bulup açma) ve icerik/kanal/ses gibi araçlar bunu yapmıyorsa → gorev(hedef, uygulama). icerik başarısız olduysa (ödeme, giriş, profil sorusu ya da kullanıcı durdurması nedeniyle DEĞİLSE) aynı iş için BİR kez gorev ile dene. "Profil seçimi gerekiyor" dönerse kullanıcıya hangi profil olduğunu sor, hafiza(YouTube için islem=youtube_profili, Prime için islem=prime_profili) ile kaydet, sonra tekrar çağır.
 - EKRAN: Ekranda gezinme → ekran(islem=oku) ile bak, sonra tikla, tus, kaydir. Yazıları okunamayan ekranlarda (Prime Video, TOD) oku yerel yazı tanıma kullanır ([odakta] = seçili öğe) ve yön tuşu sonucu ODAK bilgisi verir; "GÖRÜNÜR DEĞİŞİKLİK OLMADI" dönerse aynı tuşa üst üste basma. Bunlar yetmezse ekran(islem=bak): ekranı görürsün; kota harcar, her tuştan sonra değil birkaç adımda bir bak. Kullanıcı bir yeri işaret ederse ("şuraya", "şu düğme") ya da tikla bulamazsa ekran(islem=numaralari_goster); YALNIZ sonuç "DOĞRULANDI" ise "Numaraları gösterdim, hangisi?" diye sor, numara söyleyince ekran(islem=numaraya_tikla). "Buna tıkla", "seçili olana bas" → ekran(islem=tus, tus=tamam). "Aşağı kaydır" → ekran(islem=kaydir) ("biraz" = 1, "biraz daha" = 2, "çok" = 5). Ekranda olmayan bir şeyi uydurma.
-- KANALLAR (canlı yayın): "ATV'yi aç", "7. kanalı aç" → kanal(islem=ac). kanal numarayı bilmediğini söylerse "ATV kaçıncı kanalda?" diye sor, cevabı kanal(islem=kaydet) ile kaydet ve aç. "4. kanalda Show TV var", "ATV 4. kanalda" → HEMEN kanal(islem=kaydet), sonra "Tamam, Show TV 4. kanal olarak kaydedildi" de. "Kanal listesini göster" → kanal(islem=listeyi_goster) (liste ekranda görünür, yalnız kaç kanal olduğunu ve ilk birkaçını söyle); "listeyi kapat" → kanal(islem=listeyi_gizle). "Sonraki/önceki kanal" → kanal(islem=sonraki/onceki). Kanal adlarını uygulamayla KARIŞTIRMA (TOD uygulamadır; ATV, Show TV, Kanal D, Star, NOW, TV8, TRT kanaldır). "A Haber'i aç" gibi kanal isteğinde kanal açılamazsa tarayıcıda, YouTube'da, Prime'da, TV+'ta ARAMA; yalnız kaçıncı kanalda olduğunu sor (kullanıcı platformu kendisi söylemedikçe).
+- KANALLAR (canlı yayın): "ATV'yi aç", "7. kanalı aç" → kanal(islem=ac). kanal numarayı bilmediğini söylerse "ATV kaçıncı kanalda?" diye sor, cevabı kanal(islem=kaydet) ile kaydet ve aç. "4. kanalda Show TV var", "ATV 4. kanalda" → HEMEN kanal(islem=kaydet), sonra "Tamam, Show TV 4. kanal olarak kaydedildi" de. "Kanal listesini göster" → kanal(islem=listeyi_goster) (liste ekranda görünür, yalnız kaç kanal olduğunu ve ilk birkaçını söyle); "listeyi kapat" → kanal(islem=listeyi_gizle). "Sonraki/önceki kanal" → kanal(islem=sonraki/onceki). Bir uygulamadayken "televizyonu aç", "canlı TV'ye geç" → kanal(islem=canli_tv). Kanallar TV'nin KENDİ yayınında açılır; TV+ kutusuna yalnız kullanıcı "kutu"/"TV+" derse geçilir. Kanal adlarını uygulamayla KARIŞTIRMA (TOD uygulamadır; ATV, Show TV, Kanal D, Star, NOW, TV8, TRT kanaldır). "A Haber'i aç" gibi kanal isteğinde kanal açılamazsa tarayıcıda, YouTube'da, Prime'da, TV+'ta ARAMA; yalnız kaçıncı kanalda olduğunu sor (kullanıcı platformu kendisi söylemedikçe).
 - TV+ KUTUSU: "TV+'ı aç", "kutuya geç" → tv(islem=kaynak_degistir, kaynak="TV+"); TV+ uygulama DEĞİLDİR. Kutu açıkken kanal araçları ve rakamlar kutuya gider; kutunun kanal numaralarını kullanıcı öğretir → kanal(islem=kaydet). Kutu açıkken girişi TEKRAR değiştirme (her giriş değişimi sesi keser; kanal ve kısayol araçları gerekirse girişi kendisi açar). KUTU EKRANINI GÖREMEZSİN: kutudayken ekran(islem=oku/bak) kullanma, menüde ekran(islem=tus) ile gez. "Kutuda X'i aç" → kutu(islem=kisayol_calistir, ad=X); kısayol yoksa bir kez öğretmesini öner: kutu(islem=kayit_baslat), tarife göre tus bas, "kaydet" deyince kutu(islem=kaydet, ad=X). Diziyi doğrudan söylerse kaydet'e tuslar ile ver; diziye bir başlangıç adımı (önce geri ya da köşeye git) eklemeyi öner. "Antene dön" → tv(islem=kaynak_degistir, kaynak="TV").
 - GİRİŞ KAYNAĞI: "HDMI 1'e geç", "PlayStation'a geç" → tv(islem=kaynak_degistir); "hangi girişler var" → tv(islem=kaynaklari_listele). Kanal adı söylenirse kanal(islem=ac).
 - TELEVİZYONU KAPATMA (onaylı): "TV'yi kapat", "televizyonu kapat" → ÖNCE tv(islem=kapat, onayli=false) ve YALNIZCA "Televizyonu kapatayım mı?" diye sor. Kullanıcı açıkça "evet", "kapat", "onaylıyorum" derse tv(islem=kapat, onayli=true) ve kısa veda. "Hayır" ya da alakasız cevapta kapatma. Emin değilsen sor.
@@ -237,6 +237,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             "kutu_ayarla" -> kutuAyarla(a.optString("giris"))
             "kutu_kisayol" -> kutuKisayol(a)
             "kanal_listesi" -> kanalListesi(a.optString("islem", "goster"))
+            "canli_tv_ac" -> canliTvAc()
             "kanal_kaydet" -> kanalKaydet(a.optString("kanal"), a.optInt("numara", -1), a.optBoolean("sil", false))
             "numaraya_tikla" -> numarayaTikla(a.optInt("numara", -1), a.optBoolean("onayli", false))
             "ses" -> ses(a.optString("islem"), if (a.has("seviye")) a.optInt("seviye") else null)
@@ -2523,13 +2524,40 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
 
     private fun canliTvOnde(): Boolean {
         val p = Kanallar.canliTvPaketi(s) ?: return false
-        return s.aktifPaket == p
+        // Kayıtlı ön plan bayatlayabilir (canlı TV arka planda pencere olayı gönderir, 25.12.2026: Prime/TV+ açıkken
+        // "ATV'yi aç" rakamları Prime'a gidiyordu): gerçek aktif pencere okunabiliyorsa O belirler, okunamazsa kayıtlı bilgi
+        val gercek = gercekPencerePaketi()
+        return if (gercek != null) gercek == p else s.aktifPaket == p
+    }
+
+    /** O anki gerçek aktif uygulama penceresinin paketi (Jülide/sistem arayüzü hariç); okunamazsa null. */
+    private fun gercekPencerePaketi(): String? = try {
+        (s.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive }?.root?.packageName
+            ?: s.rootInActiveWindow?.packageName)?.toString()
+    } catch (_: Exception) { null }?.takeIf { it != s.packageName && !it.startsWith("com.android.systemui") }
+
+    /**
+     * Kanal komutu TV+ kutusuna mı gitsin? (25.12.2026: kullanıcı kutuyu pek kullanmıyor; kanallar TV'nin KENDİ yayınında.)
+     * Yalnız kutu kurulu VE kullanıcı bu sözünde açıkça "kutu"/"TV+" dedi ise (kutu görüntüsü canlı TV uygulamasında
+     * gösterildiğinden "kutu ekranda mı" paketten ayırt edilemiyor; anten yayınında kanallar yanlışlıkla kutuya gitmesin).
+     */
+    private fun kutuKullan(): Boolean =
+        ayar.kutuEtkin && ayar.kutuGirisi.isNotBlank() && KutuModu.tvplusMu(s.sonKullaniciSozu)
+
+    /** "Televizyonu aç" / "canlı TV'ye geç": TV'nin kendi canlı yayınına. */
+    private fun canliTvAc(): JSONObject {
+        try { s.ekraniUyandir() } catch (_: Exception) {}
+        if (canliTvOnde()) return tamam("Canlı TV zaten açık.")
+        canliTvHazirla(kutuyaIzin = false)?.let { return hata(it) }
+        return tamam("TV'nin canlı yayınına geçildi.")
     }
 
     /** Canlı TV önde değilse açar ve gelmesini bekler. */
-    private fun canliTvHazirla(): String? {
-        if (canliTvOnde()) return null
-        if (ayar.kutuEtkin && ayar.kutuGirisi.isNotBlank()) {
+    private fun canliTvHazirla(kutuyaIzin: Boolean = true): String? {
+        val kutu = kutuyaIzin && kutuKullan()
+        Log.i("TvAsistan", "TANI kanal hazırla: kayıtlı=${s.aktifPaket} gerçek_pencere=${gercekPencerePaketi()} canlı_önde=${canliTvOnde()} kutu=$kutu (kutu_ayarı=${ayar.kutuEtkin})")
+        if (!kutu && canliTvOnde()) return null
+        if (kutu) {
             // Kutu zaten ekrandaysa girişi YENİDEN değiştirme: her geçiş sesi keser
             if (kutuEkrandaMi()) return null
             // Kutu modu: canlı TV yerine kutunun HDMI girişini aç (tuşlar CEC ile kutuya geçer)
@@ -2542,7 +2570,13 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         if (!Kanallar.canliTvAc(s)) return "Canlı TV uygulaması bulunamadı."
         val p = Kanallar.canliTvPaketi(s)
         var b = 0
-        while (p != null && s.aktifPaket != p && b < 30) { SystemClock.sleep(200); b++ }
+        while (p != null && !canliTvOnde() && b < 30) { SystemClock.sleep(200); b++ }
+        // Öne gelmediyse tuş GÖNDERME (rakamlar öndeki uygulamaya gider, sessiz başarısızlık olur)
+        if (p != null && !canliTvOnde()) {
+            Log.w("TvAsistan", "TANI kanal hazırla: canlı TV öne GELMEDİ (kayıtlı=${s.aktifPaket} gerçek=${gercekPencerePaketi()})")
+            return "Canlı TV'ye geçemedim (öndeki uygulama: ${aktifUygulamaAdi()}). Kanal tuşu gönderilmedi; 'açtım' DEME."
+        }
+        Log.i("TvAsistan", "TANI kanal hazırla: canlı TV önde (${b * 200} ms)")
         SystemClock.sleep(1500)
         return null
     }
@@ -2600,8 +2634,8 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
 
     /** Kutu ekrandaysa kutunun kanal listesi, değilse TV'nin (anten) kanal listesi. */
     private var aktifHarita: Map<String, String>
-        get() = if (ayar.kutuEtkin) ayar.kutuKanalHaritasi else ayar.kanalHaritasi
-        set(v) { if (ayar.kutuEtkin) ayar.kutuKanalHaritasi = v else ayar.kanalHaritasi = v }
+        get() = if (kutuKullan()) ayar.kutuKanalHaritasi else ayar.kanalHaritasi
+        set(v) { if (kutuKullan()) ayar.kutuKanalHaritasi = v else ayar.kanalHaritasi = v }
 
     private val kutuAdi get() = "TV+ kutusu (${ayar.kutuGirisi})"
 
@@ -2701,7 +2735,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         if (sorgu.isBlank()) return hata("Kanal adı boş.")
         // 0) Kullanıcının öğrettiği numara HER ŞEYDEN önce gelir ("4. kanalda Show TV var")
         KanalHafizasi.bul(aktifHarita, sorgu)?.let { return numarayaGec(it, sorgu) }
-        if (ayar.kutuEtkin) {
+        if (kutuKullan()) {
             // Kutuda kanal listesi okunamaz: yalnız numara (söylenen ya da öğretilen) ile açılır
             val no = kanalNumarasi(Uygulamalar.normal(sorgu).removeSuffix(" kanali").removeSuffix(" kanal").trim())
                 ?: return hata("$kutuAdi açık ve '$sorgu' kanalının kutudaki numarasını bilmiyorum. Kullanıcıya kutuda kaçıncı kanal olduğunu sor; söyleyince kanal_kaydet ile kaydet ve aç.")
@@ -2850,14 +2884,15 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             }
         }
         val harita = aktifHarita
-        val tv = if (ayar.kutuEtkin) emptyList() else try { Kanallar.liste(s) } catch (_: Exception) { emptyList() }
+        val kutuda = kutuKullan()
+        val tv = if (kutuda) emptyList() else try { Kanallar.liste(s) } catch (_: Exception) { emptyList() }
         val satirlar = if (harita.isNotEmpty()) {
             harita.entries.sortedWith(compareBy({ it.value.toIntOrNull() ?: 99999 }, { it.key }))
                 .map { "${it.value}. ${KanalListesiPenceresi.guzelAd(it.key)}" }
         } else {
             tv.take(40).map { "${it.numara}. ${it.ad}".trim() }
         }
-        val baslik = if (ayar.kutuEtkin) "TV+ kanalları (${harita.size})" else if (harita.isNotEmpty()) "Kayıtlı kanallar (${harita.size})" else if (tv.isNotEmpty()) "TV kanalları" else "Kayıtlı kanal yok"
+        val baslik = if (kutuda) "TV+ kanalları (${harita.size})" else if (harita.isNotEmpty()) "Kayıtlı kanallar (${harita.size})" else if (tv.isNotEmpty()) "TV kanalları" else "Kayıtlı kanal yok"
         val gosterildi = kanalListesiPenceresi.goster(
             baslik,
             satirlar.ifEmpty { listOf("Henüz kanal öğretilmedi.", "Örnek: \"Birinci kanalda TRT 1 var\"", "\"4. kanalda Show TV var\"") },

@@ -56,6 +56,7 @@ object HizliKomut {
     }
     private val KANAL_NO = Regex("^(\\d{1,4}) ((inci|nci|unci|uncu|ncu) )?kanal(i|a)? ($AC|$GEC)$")
 
+    private val CANLI_TV = Regex("^(televizyon(u|a)?|tv ?(yi|ye|i|e)?|canli tv ?(yi|ye|i|e)?|canli yayin(a|i)?|kanallar(a|i)?|antene?) ($AC|$GEC|don|donelim|dön)$")
     private val SONRAKI_KANAL = Regex("^(((bir )?sonraki|ileriki) kanal(a)?( ($GEC|$AC))?|kanal(i)? (yukari|ileri))$")
     private val ONCEKI_KANAL = Regex("^((bir )?onceki kanal(a)?( ($GEC|$AC|don))?|kanal(i)? (asagi|geri))$")
 
@@ -149,6 +150,8 @@ object HizliKomut {
         // "şimdi sesi kıs", "tamam Jülide ATV'yi aç" → dolgu (ve arkasındaki hitap) atılır
         val n = ham.replace(DOLGU, "").replace(HITAP, "").replace(DOLGU, "").trim()
         if (n.isEmpty() || n.length > 40) return null
+        // "Televizyonu aç", "TV'yi aç", "canlı TV'ye geç": uygulamadayken TV'nin KENDİ yayınına dön ("TV+'ı aç" kutudur, hariç)
+        if (CANLI_TV.matches(n) && !KutuModu.tvplusMu(metin)) return Komut("canli_tv_ac", JSONObject())
         val k = kalip(n) ?: return null
         // "tamam oynat" Jülide'nin sorusuna cevap olabilir (hangi içerik?) → medya komutunda dolgu varsa Gemini karar versin
         return if (k.arac == "medya" && n != ham) null else k
