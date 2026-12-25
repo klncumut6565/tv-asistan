@@ -73,12 +73,12 @@ class Adb(private val ctx: Context) {
      * mesajı kullanıcıya söylenebilir Türkçedir.
      */
     /** Canlı TV arama sağlayıcısında kanal arar (KanalArama). Sorgu URL-kodlanır: kabuğa yalnız güvenli karakter gider. */
-    fun kanalAra(sorgu: String): String {
+    fun kanalAra(sorgu: String, zamanAsimiMs: Int = 5000): String {
         val q = sorgu.trim().take(40)
         require(q.isNotEmpty())
         val kod = java.net.URLEncoder.encode(q.lowercase(java.util.Locale.forLanguageTag("tr")), "UTF-8").replace("+", "%20")
         require(kod.all { it.isLetterOrDigit() || it in "%._-*" })
-        return komut("content query --uri '${KanalArama.SAGLAYICI}$kod'")
+        return komut("content query --uri '${KanalArama.SAGLAYICI}$kod'", zamanAsimiMs.coerceIn(2000, 15000))
     }
 
     /** Kanalı adresiyle açar (yalnız content://android.media.tv/channel/<sayı>). */
@@ -156,7 +156,7 @@ class Adb(private val ctx: Context) {
     /** Bağlantıyı dener (ayar ekranındaki "etkinleştir" düğmesi). */
     fun dene() = komut("echo ok")
 
-    private fun komut(k: String): String = synchronized(kilit) {
+    private fun komut(k: String, zamanAsimiMs: Int = 4000): String = synchronized(kilit) {
         val soket = Socket()
         try {
             try {
@@ -167,7 +167,7 @@ class Adb(private val ctx: Context) {
                         "'Ağ üzerinden hata ayıklama' (ADB) açık olmalı."
                 )
             }
-            soket.soTimeout = 4000
+            soket.soTimeout = zamanAsimiMs
             val giris = DataInputStream(soket.getInputStream())
             val cikis = soket.getOutputStream()
             baglan(soket, giris, cikis)

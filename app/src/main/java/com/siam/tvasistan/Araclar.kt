@@ -2622,8 +2622,38 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         ogeler().filter { kanalEslesir(it.metin, h) }.minByOrNull { it.metin.length }
 
     private val kanalRakamKilidi = KanalRakamKilidi()
-    /** Kanal anahtarı → bulunan adres (oturum boyunca; aynı kanal ikinci kez aranmaz). */
-    private val kanalAdresleri = java.util.concurrent.ConcurrentHashMap<String, String>()
+    /** Kanal anahtarı → bulunan adres; kalıcı (ayar.kanalAdresleri), arka planda önceden öğrenilir. */
+    private val kanalAdresleri by lazy { java.util.concurrent.ConcurrentHashMap(ayar.kanalAdresleri) }
+    private fun adresKaydet(anahtar: String, adres: String?) {
+        if (adres == null) kanalAdresleri.remove(anahtar) else kanalAdresleri[anahtar] = adres
+        ayar.kanalAdresleri = HashMap(kanalAdresleri)
+    }
+
+    /**
+     * ARKA PLANDA kanal adreslerini öğrenir (Jülide açılınca ve günde bir; kullanıcı beklemez): bilinen kanallar +
+     * kullanıcının kaydettikleri, TV'nin kanal aramasında birebir eşleşirse adresi kaydedilir. Böylece "Kanal D'yi aç"
+     * anında açılır. ADB yoksa ilk bağlantı hatasında bırakır. Döner: öğrenilen kanal sayısı.
+     */
+    fun kanalAdresleriniOgren(): Int {
+        if (kutuKullan()) return 0
+        val adlar = (HizliKomut.bilinenKanalAdlari() + ayar.kanalHaritasi.keys).distinctBy { KanalHafizasi.anahtar(it) }
+        var ogrenilen = 0
+        val bas = SystemClock.elapsedRealtime()
+        for (ad in adlar) {
+            val anahtar = KanalHafizasi.anahtar(ad)
+            if (anahtar.length < 2 || anahtar.all { it.isDigit() }) continue
+            val t = SystemClock.elapsedRealtime()
+            val k = try { KanalArama.adlaSec(KanalArama.coz(adb.kanalAra(ad, 10_000)), ad) } catch (e: Adb.Hata) {
+                Log.w("TvAsistan", "TANI kanal önbellek: ADB yok, bırakıldı (${e.message})"); break
+            } catch (e: Exception) { null }
+            Log.i("TvAsistan", "TANI kanal önbellek: '$ad' → ${k?.adres ?: "yok"} ${SystemClock.elapsedRealtime() - t} ms")
+            if (k != null) { kanalAdresleri[anahtar] = k.adres; ogrenilen++ }
+            SystemClock.sleep(400)   // arada kullanıcının tuş komutları ADB'ye girebilsin
+        }
+        if (ogrenilen > 0) ayar.kanalAdresleri = HashMap(kanalAdresleri)
+        Log.i("TvAsistan", "TANI kanal önbellek: ${adlar.size} ad, $ogrenilen adres öğrenildi, ${SystemClock.elapsedRealtime() - bas} ms")
+        return ogrenilen
+    }
 
     /**
      * Kanalı TV'nin arama sağlayıcısıyla bulup ADRESİYLE açar (KanalArama). Ad → birebir eşleşen tek kanal; numara
@@ -2635,11 +2665,21 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         val numara = kanalNumarasi(h)                       // "363", "yedinci" ya da öğretilen numara
         val adMi = h.any { it.isLetter() } && KanalHafizasi.anahtar(h).any { it.isLetter() } && !Regex("^\\d+$").matches(h)
         val bas = SystemClock.elapsedRealtime()
+        // 1) Önceden öğrenilmiş adres: arama yok, anında aç; açılmazsa (kanal taraması değişmiş) kayıt silinir, aranır
+        kanalAdresleri[anahtar]?.let { adres ->
+            val ok = try { adb.kanalAdresiAc(adres) } catch (_: Exception) { false }
+            var b = 0
+            while (ok && !canliTvOnde() && b < 15) { SystemClock.sleep(200); b++ }
+            Log.i("TvAsistan", "TANI kanal arama: '$sorgu' → $adres (önbellek) açıldı=$ok önde=${canliTvOnde()} ${SystemClock.elapsedRealtime() - bas} ms")
+            if (ok && canliTvOnde()) return tamam("${HizliKomut.kanonikKanalAdi(sorgu) ?: sorgu} açıldı.").apply { if (numara != null) put("numara", numara) }
+            if (!ok) adresKaydet(anahtar, null)
+        }
+        // 2) Canlı arama (en çok 5 sn); asıl ad ile ("Kanal De" → "Kanal D")
+        val terim = HizliKomut.kanonikKanalAdi(sorgu) ?: sorgu
         val secim: Pair<KanalArama.Sonuc, String>? = try {
-            kanalAdresleri[anahtar]?.let { KanalArama.Sonuc(sorgu, it) to "önbellek" }
-                ?: (if (adMi) KanalArama.adlaSec(KanalArama.coz(adb.kanalAra(sorgu)), sorgu)?.let { it to "ad" } else null)
+            (if (adMi) KanalArama.adlaSec(KanalArama.coz(adb.kanalAra(terim)), terim)?.let { it to "ad" } else null)
                 ?: numara?.let { n -> KanalArama.numarayaSec(KanalArama.coz(adb.kanalAra(n)), n)?.let { it to "numara" } }
-        } catch (e: Exception) { Log.w("TvAsistan", "TANI kanal arama: '$sorgu' sorgulanamadı (${e.message})"); null }
+        } catch (e: Exception) { Log.w("TvAsistan", "TANI kanal arama: '$sorgu' sorgulanamadı (${e.message}, ${SystemClock.elapsedRealtime() - bas} ms)"); null }
         if (secim == null) {
             Log.i("TvAsistan", "TANI kanal arama: '$sorgu' bulunamadı/emin değil (ad=$adMi numara=$numara) → eski yol")
             return null
@@ -2651,7 +2691,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         val onde = canliTvOnde()
         Log.i("TvAsistan", "TANI kanal arama: '$sorgu' → ${k.ad} ${k.adres} ($yol) açıldı=$acildi önde=$onde ${SystemClock.elapsedRealtime() - bas} ms")
         if (!acildi || !onde) return null
-        kanalAdresleri[anahtar] = k.adres
+        adresKaydet(anahtar, k.adres)
         return tamam("${k.ad} açıldı.").apply { if (numara != null) put("numara", numara) }
     }
 

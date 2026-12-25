@@ -208,6 +208,19 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
         ekranDinle()
         Log.i(ETIKET, "Erişilebilirlik servisi bağlandı")
         guncellemeDongusu()
+        kanalOnbellekDongusu()
+    }
+
+    /** Kanal adreslerini arka planda öğrenir (açılıştan 60 sn sonra, sonra günde bir): "Kanal D'yi aç" beklemeden açılsın. */
+    private fun kanalOnbellekDongusu() {
+        kapsam.launch {
+            delay(60_000)
+            while (true) {
+                try { withContext(Dispatchers.IO) { araclar.kanalAdresleriniOgren() } }
+                catch (e: Exception) { Log.w(ETIKET, "TANI kanal önbellek: ${e.message}") }
+                delay(24L * 3600 * 1000)
+            }
+        }
     }
 
     /** Kullanıcı servisi Ayarlar'dan kendisi kapattı: Jülide kendini bir daha açmasın. */

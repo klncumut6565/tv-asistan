@@ -33,7 +33,7 @@ object HizliKomut {
     private val KANALLAR: Map<String, String> = linkedMapOf(
         "atv" to "ATV", "a tv" to "ATV",
         "show tv" to "Show TV", "show" to "Show TV",
-        "kanal d" to "Kanal D",
+        "kanal d" to "Kanal D", "kanal de" to "Kanal D", "kanalde" to "Kanal D",
         "star tv" to "Star", "star" to "Star",
         "now tv" to "NOW", "now" to "NOW", "fox tv" to "NOW", "fox" to "NOW",
         "tv8" to "TV8", "tv 8" to "TV8", "tv sekiz" to "TV8",
@@ -74,6 +74,15 @@ object HizliKomut {
 
     private val HDMI = Regex("^hdmi ?(1|2|3|4|bir|iki|uc|dort|dord)( ?(e|ye|a|ya|ine|ina|i|yi|u))? ((girisine|girise|kaynagina) )?($GEC|$AC)$")
     private val SAYI = mapOf("bir" to "1", "iki" to "2", "uc" to "3", "dort" to "4", "dord" to "4")
+
+    /** Bilinen kanalların asıl adları (arka planda kanal adresi öğrenmek için). */
+    fun bilinenKanalAdlari(): Set<String> = KANALLAR.values.toSet()
+
+    /** Söylenen ad bilinen bir kanalsa asıl adı ("kanal de" → "Kanal D"); değilse null. */
+    fun kanonikKanalAdi(ad: String): String? {
+        val a = KanalHafizasi.anahtar(ad)
+        return KANALLAR.entries.firstOrNull { KanalHafizasi.anahtar(it.key) == a }?.value
+    }
 
     /** Ad, bilinen bir kanal adı mı ("trt 1", "TV8", "Kanal 7")? */
     fun bilinenKanalMi(ad: String): Boolean {

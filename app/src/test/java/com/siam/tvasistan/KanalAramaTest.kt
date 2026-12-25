@@ -45,4 +45,13 @@ Row: 1 suggest_text_1=E 363 M, suggest_text_2=description, suggest_result_card_i
         assert(!KanalArama.ADRES.matches("content://android.media.tv/channel/29361'; rm -rf /"))
         assert(!KanalArama.ADRES.matches("http://x/channel/1"))
     }
+
+    @Test fun okunusEslesmesi() {
+        assertEquals(KanalHafizasi.anahtar("Kanal D"), KanalHafizasi.anahtar("Kanal De"))
+        assertEquals(KanalHafizasi.anahtar("Kanal D"), KanalHafizasi.anahtar("Kanalde'yi"))
+        assertEquals("Kanal D", HizliKomut.kanonikKanalAdi("kanal de"))
+        assertEquals("kanal_ac", HizliKomut.coz("Kanal De'yi aç")?.arac)
+        val kd = KanalArama.coz("Row: 0 suggest_text_1=KANAL D HD, suggest_text_2=NULL, suggest_intent_data=content://android.media.tv/channel/29400?source=TvSearch")
+        assertEquals("content://android.media.tv/channel/29400", KanalArama.adlaSec(kd, "Kanal De")!!.adres)
+    }
 }

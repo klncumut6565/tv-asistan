@@ -111,6 +111,14 @@ class Ayarlar(ctx: Context) {
         } catch (_: Exception) { emptyMap() }
         set(v) = p.edit().putString("kutu_kisayollari", org.json.JSONObject(v).toString()).apply()
 
+    /** Kanal anahtarı → TV'nin kanal adresi (content://android.media.tv/channel/<id>); arka planda öğrenilir. Gizli değil. */
+    var kanalAdresleri: Map<String, String>
+        get() = try {
+            val j = org.json.JSONObject(p.getString("kanal_adresleri", "{}") ?: "{}")
+            j.keys().asSequence().associateWith { j.getString(it) }
+        } catch (_: Exception) { emptyMap() }
+        set(v) = p.edit().putString("kanal_adresleri", org.json.JSONObject(v).toString()).apply()
+
     var kanalHaritasi: Map<String, String>
         get() = try {
             val j = org.json.JSONObject(p.getString("kanal_haritasi", "{}") ?: "{}")

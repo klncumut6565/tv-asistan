@@ -20,6 +20,8 @@ object KanalHafizasi {
         "on yedinci" to 17, "on sekizinci" to 18, "on dokuzuncu" to 19, "yirminci" to 20,
     )
 
+    private val OKUNUS = mapOf("kanalde" to "kanald", "kanaldi" to "kanald", "kanaldee" to "kanald")
+
     /** Kanal adının karşılaştırma anahtarı. */
     fun anahtar(ad: String): String {
         // "Show TV'yi", "TRT 1'e" → ek atılır
@@ -27,7 +29,9 @@ object KanalHafizasi {
         for (ek in listOf(" kanalini", " kanalina", " kanalinda", " kanali", " kanal")) n = n.removeSuffix(ek)
         val kelimeler = n.split(" ").filter { it.isNotEmpty() }.map { RAKAM[it] ?: it }.toMutableList()
         if (kelimeler.size > 1 && kelimeler.last() == "tv") kelimeler.removeAt(kelimeler.lastIndex)
-        return kelimeler.joinToString("")
+        val k = kelimeler.joinToString("")
+        // Konuşma dökümü tek harfi okunuşuyla yazabiliyor: "Kanal De", "Kanalde" → Kanal D (25.12.2026)
+        return OKUNUS[k] ?: k
     }
 
     /** "4", "4.", "dördüncü", "on birinci" → numara; değilse null. */
