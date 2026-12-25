@@ -2622,6 +2622,38 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         ogeler().filter { kanalEslesir(it.metin, h) }.minByOrNull { it.metin.length }
 
     private val kanalRakamKilidi = KanalRakamKilidi()
+    /** Kanal anahtarı → bulunan adres (oturum boyunca; aynı kanal ikinci kez aranmaz). */
+    private val kanalAdresleri = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /**
+     * Kanalı TV'nin arama sağlayıcısıyla bulup ADRESİYLE açar (KanalArama). Ad → birebir eşleşen tek kanal; numara
+     * (söylenen ya da öğretilen) → adında numara geçmeyen tek kanal. Bulunamaz / emin olunamaz / ADB yoksa null → eski yol.
+     */
+    private fun kanalAramaIleAc(sorgu: String): JSONObject? {
+        val h = Uygulamalar.normal(sorgu).removeSuffix(" kanali").removeSuffix(" kanal").trim()
+        val anahtar = KanalHafizasi.anahtar(h)
+        val numara = kanalNumarasi(h)                       // "363", "yedinci" ya da öğretilen numara
+        val adMi = h.any { it.isLetter() } && KanalHafizasi.anahtar(h).any { it.isLetter() } && !Regex("^\\d+$").matches(h)
+        val bas = SystemClock.elapsedRealtime()
+        val secim: Pair<KanalArama.Sonuc, String>? = try {
+            kanalAdresleri[anahtar]?.let { KanalArama.Sonuc(sorgu, it) to "önbellek" }
+                ?: (if (adMi) KanalArama.adlaSec(KanalArama.coz(adb.kanalAra(sorgu)), sorgu)?.let { it to "ad" } else null)
+                ?: numara?.let { n -> KanalArama.numarayaSec(KanalArama.coz(adb.kanalAra(n)), n)?.let { it to "numara" } }
+        } catch (e: Exception) { Log.w("TvAsistan", "TANI kanal arama: '$sorgu' sorgulanamadı (${e.message})"); null }
+        if (secim == null) {
+            Log.i("TvAsistan", "TANI kanal arama: '$sorgu' bulunamadı/emin değil (ad=$adMi numara=$numara) → eski yol")
+            return null
+        }
+        val (k, yol) = secim
+        val acildi = try { adb.kanalAdresiAc(k.adres) } catch (e: Exception) { false }
+        var b = 0
+        while (acildi && !canliTvOnde() && b < 15) { SystemClock.sleep(200); b++ }
+        val onde = canliTvOnde()
+        Log.i("TvAsistan", "TANI kanal arama: '$sorgu' → ${k.ad} ${k.adres} ($yol) açıldı=$acildi önde=$onde ${SystemClock.elapsedRealtime() - bas} ms")
+        if (!acildi || !onde) return null
+        kanalAdresleri[anahtar] = k.adres
+        return tamam("${k.ad} açıldı.").apply { if (numara != null) put("numara", numara) }
+    }
 
     /** Kanal rakamlarını gönderir; aynı numara az önce gönderildiyse (çift çağrı) GÖNDERMEZ. TANI kanal rakam logu. */
     private fun kanalRakamiGonder(numara: String, kaynak: String) {
@@ -2746,6 +2778,8 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
 
     private fun kanalAc(sorgu: String): JSONObject {
         if (sorgu.isBlank()) return hata("Kanal adı boş.")
+        // 00) Rakamsız: TV'nin kanal aramasından adresi bul, doğrudan aç (63/3 sorunu yok). Emin değilse eski yol.
+        if (!kutuKullan()) kanalAramaIleAc(sorgu)?.let { return it }
         // 0) Kullanıcının öğrettiği numara HER ŞEYDEN önce gelir ("4. kanalda Show TV var")
         KanalHafizasi.bul(aktifHarita, sorgu)?.let { return numarayaGec(it, sorgu) }
         if (kutuKullan()) {

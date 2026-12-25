@@ -72,6 +72,22 @@ class Adb(private val ctx: Context) {
      * Tuşları sırayla basar (ör. [166] = kanal yukarı; [14, 9] = "72"). Hata olursa [Hata] fırlatır;
      * mesajı kullanıcıya söylenebilir Türkçedir.
      */
+    /** Canlı TV arama sağlayıcısında kanal arar (KanalArama). Sorgu URL-kodlanır: kabuğa yalnız güvenli karakter gider. */
+    fun kanalAra(sorgu: String): String {
+        val q = sorgu.trim().take(40)
+        require(q.isNotEmpty())
+        val kod = java.net.URLEncoder.encode(q.lowercase(java.util.Locale.forLanguageTag("tr")), "UTF-8").replace("+", "%20")
+        require(kod.all { it.isLetterOrDigit() || it in "%._-*" })
+        return komut("content query --uri '${KanalArama.SAGLAYICI}$kod'")
+    }
+
+    /** Kanalı adresiyle açar (yalnız content://android.media.tv/channel/<sayı>). */
+    fun kanalAdresiAc(adres: String): Boolean {
+        require(KanalArama.ADRES.matches(adres))
+        val c = komut("am start -a android.intent.action.VIEW -d '$adres'")
+        return !Regex("(?i)error|exception|unable").containsMatchIn(c)
+    }
+
     fun tuslar(kodlar: List<Int>) {
         require(kodlar.isNotEmpty() && kodlar.size <= 12 && kodlar.all { it in 1..400 })
         sonTusGonderimi = android.os.SystemClock.elapsedRealtime()
