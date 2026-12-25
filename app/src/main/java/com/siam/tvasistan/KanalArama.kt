@@ -25,11 +25,17 @@ object KanalArama {
 
     private fun anahtar(ad: String) = KanalHafizasi.anahtar(Uygulamalar.normal(ad).replace(KALITE, " ").trim())
 
-    /** Adı BİREBİR eşleşen tek kanal ("ATV"; "atv avrupa", "ATV SNG" değil). Birden çok farklı adres → null. */
+    private val HD = Regex("\\b(hd|fhd|uhd)\\b")
+
+    /**
+     * Adı BİREBİR eşleşen kanal ("ATV"; "atv avrupa", "ATV SNG" değil). Aynı adlı birden çok kayıt (KANAL D HD + KANAL D)
+     * aynı kanaldır: HER ZAMAN HD olan seçilir, diğeri yok sayılır (kullanıcı kararı, 25.12.2026); HD yoksa ilk kayıt.
+     */
     fun adlaSec(l: List<Sonuc>, kanal: String): Sonuc? {
         val a = anahtar(kanal)
         if (a.length < 2) return null
-        return l.filter { anahtar(it.ad) == a }.distinctBy { it.adres }.singleOrNull()
+        val es = l.filter { anahtar(it.ad) == a }.distinctBy { it.adres }
+        return es.firstOrNull { HD.containsMatchIn(Uygulamalar.normal(it.ad)) } ?: es.firstOrNull()
     }
 
     /**

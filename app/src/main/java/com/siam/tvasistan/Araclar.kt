@@ -2542,7 +2542,10 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
      * gösterildiğinden "kutu ekranda mı" paketten ayırt edilemiyor; anten yayınında kanallar yanlışlıkla kutuya gitmesin).
      */
     private fun kutuKullan(): Boolean =
-        ayar.kutuEtkin && ayar.kutuGirisi.isNotBlank() && KutuModu.tvplusMu(s.sonKullaniciSozu)
+        // Yalnız "kutu" sözü: "TV+" artık TV+ UYGULAMASI da olabilir (25.12.2026 logu: TV+ uygulamasındayken ATV kutuya gitti)
+        ayar.kutuEtkin && ayar.kutuGirisi.isNotBlank() && KUTU_SOZU.containsMatchIn(Uygulamalar.normal(s.sonKullaniciSozu))
+
+    private val KUTU_SOZU = Regex("\\bkutu")
 
     /** "Televizyonu aç" / "canlı TV'ye geç": TV'nin kendi canlı yayınına. */
     private fun canliTvAc(): JSONObject {
@@ -2640,6 +2643,9 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         var ogrenilen = 0
         val bas = SystemClock.elapsedRealtime()
         for (ad in adlar) {
+            // Kullanıcı konuşurken / komut çalışırken bekle: aynı ADB bağlantısında canlı aramayla yarışmasın
+            var bekle = 0
+            while (SystemClock.elapsedRealtime() - s.sonEtkinlik < 15_000 && bekle < 600) { SystemClock.sleep(1000); bekle++ }
             val anahtar = KanalHafizasi.anahtar(ad)
             if (anahtar.length < 2 || anahtar.all { it.isDigit() }) continue
             val t = SystemClock.elapsedRealtime()

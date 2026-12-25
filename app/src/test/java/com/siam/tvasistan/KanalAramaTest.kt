@@ -29,7 +29,7 @@ Row: 1 suggest_text_1=E 363 M, suggest_text_2=description, suggest_result_card_i
         val l = KanalArama.coz(atv)
         assertEquals("content://android.media.tv/channel/29361", KanalArama.adlaSec(l, "ATV")!!.adres)
         assertEquals("content://android.media.tv/channel/29361", KanalArama.adlaSec(l, "atv")!!.adres)
-        assertNull(KanalArama.adlaSec(l, "atv avrupa"))           // iki farklı adres: tahmin yok
+        assertEquals("content://android.media.tv/channel/29362", KanalArama.adlaSec(l, "atv avrupa")!!.adres)  // aynı ad: ilk kayıt
         assertNull(KanalArama.adlaSec(l, "A Haber"))
     }
 
@@ -53,5 +53,15 @@ Row: 1 suggest_text_1=E 363 M, suggest_text_2=description, suggest_result_card_i
         assertEquals("kanal_ac", HizliKomut.coz("Kanal De'yi aç")?.arac)
         val kd = KanalArama.coz("Row: 0 suggest_text_1=KANAL D HD, suggest_text_2=NULL, suggest_intent_data=content://android.media.tv/channel/29400?source=TvSearch")
         assertEquals("content://android.media.tv/channel/29400", KanalArama.adlaSec(kd, "Kanal De")!!.adres)
+    }
+
+    @Test fun ayniAdliKayitlardaHdSecilir() {
+        val l = KanalArama.coz("""
+Row: 0 suggest_text_1=KANAL D, suggest_text_2=NULL, suggest_intent_data=content://android.media.tv/channel/100?source=TvSearch
+Row: 1 suggest_text_1=KANAL D HD, suggest_text_2=NULL, suggest_intent_data=content://android.media.tv/channel/200?source=TvSearch
+Row: 2 suggest_text_1=Euro D, suggest_text_2=NULL, suggest_intent_data=content://android.media.tv/channel/300?source=TvSearch
+""".trimIndent())
+        assertEquals("content://android.media.tv/channel/200", KanalArama.adlaSec(l, "Kanal D")!!.adres)
+        assertNull(KanalArama.adlaSec(l, "D"))                    // tek harf: tahmin yok
     }
 }

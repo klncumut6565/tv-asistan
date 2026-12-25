@@ -133,7 +133,8 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
     private var konusOdagi: AudioFocusRequest? = null
     @Volatile private var konusurkenDuraklat = true
 
-    @Volatile private var sonEtkinlik = 0L
+    @Volatile var sonEtkinlik = 0L
+        private set
     @Volatile private var bostaZamanAsimiMs = 20_000L
     /** true: oturum yalnız "sohbeti kapat" (veya tetik tuşuna uzun basış) ile kapanır. */
     @Volatile private var surekliSohbet = true
