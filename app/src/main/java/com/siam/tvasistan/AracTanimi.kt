@@ -112,7 +112,7 @@ object AracTanimi {
                 P("tuslar", "STRING", "kaydet: isteğe bağlı 'geri*3, sol*5, yukari*3, sag, tamam' biçiminde dizi"),
                 P("giris", "STRING", "giris_ayarla: 'HDMI 1'...'HDMI 4' ya da 'yok'")
             ), listOf("islem")))
-        .put(fn("bilgi", "Sesle cevaplanan BİLGİ soruları (tarayıcı açmaz). mac: FUTBOL — canlı skor, kaç kaç, dakika, golü kim attı, kartlar, VAR, bugünkü maçlar, takımın sıradaki maçı (API-Football resmî verisi; yoksa kendisi internete bakar); arastir: diğer genel/güncel her bilgi (puan durumu, haber, kişi, olay, bilim, tarif, ürün, mevzuat), kaynakları okuyup kanıt düzeyiyle kanıt paketi döndürür; doviz: TCMB kuru; hava: şehrin havası ve 3 günlük tahmin; saat: şu anki saat, tarih, gün (ASLA tahmin etme, her soruda çağır).",
+        .put(fn("bilgi", "Sesle cevaplanan BİLGİ soruları (tarayıcı açmaz). mac: FUTBOL — canlı skor, kaç kaç, dakika, golü kim attı, kartlar, VAR, bugünkü maçlar, takımın sıradaki maçı, SÜPER LİG PUAN DURUMU ve FİKSTÜRÜ (API-Football resmî verisi; yoksa kendisi internete bakar); arastir: diğer genel/güncel her bilgi (başka liglerin puan durumu, haber, kişi, olay, bilim, tarif, ürün, mevzuat), kaynakları okuyup kanıt düzeyiyle kanıt paketi döndürür; doviz: TCMB kuru; hava: şehrin havası ve 3 günlük tahmin; saat: şu anki saat, tarih, gün (ASLA tahmin etme, her soruda çağır).",
             listOf(
                 P("islem", "STRING", "Ne yapılacak", listOf("mac", "arastir", "doviz", "hava", "saat")),
                 P("sorgu", "STRING", "arastir: kullanıcının sorusu doğal haliyle; takip sorusunda önceki konuyu ekle"),
@@ -122,7 +122,7 @@ object AracTanimi {
                 P("birim", "STRING", "doviz: istenen birim(ler), ör. 'dolar', 'euro ve sterlin'; boşsa dolar ve euro"),
                 P("sehir", "STRING", "hava: şehir/ilçe; boşsa son kullanılan şehir"),
                 P("takim", "STRING", "mac: takım(lar), kullanıcının söylediği gibi (ör. 'Amedspor - Çorum FK', 'Galatasaray'); liste soruluyorsa boş"),
-                P("kapsam", "STRING", "mac: canli (şu an / kaç kaç / dakika / golcü), bugun (bugünkü maçlar), siradaki (takımın GELECEK maçı), son (takımın oynanıp BİTMİŞ son maçı: 'en son kimle oynadı', 'son maçı kaç kaç bitti', 'o maçta golleri kim attı')", listOf("canli", "bugun", "siradaki", "son"))
+                P("kapsam", "STRING", "mac: canli (şu an / kaç kaç / dakika / golcü), bugun (bugünkü maçlar), siradaki (takımın GELECEK maçı), son (takımın oynanıp BİTMİŞ son maçı: 'en son kimle oynadı', 'son maçı kaç kaç bitti', 'o maçta golleri kim attı'), puan_durumu (Süper Lig puan tablosu / 'Galatasaray kaçıncı'), fikstur (Süper Lig önümüzdeki 7 günün maçları), sonuclar (Süper Lig son 7 günün sonuçları)", listOf("canli", "bugun", "siradaki", "son", "puan_durumu", "fikstur", "sonuclar"))
             ), listOf("islem")))
         .put(fn("hafiza", "Kalıcı bellek. hatirla: YALNIZ kullanıcı 'bunu hatırla / unutma / kaydet' derse ya da sen sorup EVET derse (kendiliğinden kayıt YOK; şifre, kimlik/kart no, sağlık bilgisi kaydedilmez); unut: kayıt siler ('hepsi' için önce emin misin diye sor); listele: kayıtlı bilgiler; youtube_profili / prime_profili: o uygulamanın 'Kim izliyor?' ekranında seçilecek profili kaydeder, ikisi AYRIDIR ('Prime profilim İbrahim' → prime_profili; boş ad tercihi siler).",
             listOf(
@@ -148,10 +148,10 @@ object AracTanimi {
                 P("platform", "STRING", "YALNIZCA kullanıcı açıkça söylediyse: tarayıcı, YouTube, Prime Video, TOD... Söylemediyse BOŞ bırak."),
                 P("tur", "STRING", "film, dizi, muzik, video ya da diger", listOf("film", "dizi", "muzik", "video", "diger"))
             ), listOf("sorgu")))
-        .put(fn("mac_bilgisi", "FUTBOL MAÇ VERİSİ (API-Football): canlı skor, dakika, golcüler, kartlar, VAR; bugünkü maçlar; takımın sıradaki ve bitmiş son maçı. API yoksa internet aramasına düşer.",
+        .put(fn("mac_bilgisi", "FUTBOL MAÇ VERİSİ (API-Football): canlı skor, dakika, golcüler, kartlar, VAR; bugünkü maçlar; takımın sıradaki ve bitmiş son maçı; Süper Lig puan durumu ve fikstürü. API yoksa internet aramasına düşer.",
             listOf(
                 P("takim", "STRING", "Takım(lar), ör. 'Amedspor - Çorum FK'; liste için boş"),
-                P("kapsam", "STRING", "canli / bugun / siradaki (gelecek maç) / son (bitmiş son maç)", listOf("canli", "bugun", "siradaki", "son")),
+                P("kapsam", "STRING", "canli / bugun / siradaki (gelecek maç) / son (bitmiş son maç) / puan_durumu / fikstur / sonuclar (Süper Lig)", listOf("canli", "bugun", "siradaki", "son", "puan_durumu", "fikstur", "sonuclar")),
                 P("sorgu", "STRING", "Kullanıcının sorusu doğal haliyle (yedek internet araması için)")
             )))
         .put(fn("saka_modu", "ŞAKA (TEKRARLAMA) MODU: açıkken Jülide kullanıcının söylediğini kelimesi kelimesine, hiçbir şey eklemeden tekrar eder. 'Söylediklerimi tekrarla', 'dediklerimi tekrar et', 'şaka modunu aç' → acik=true. 'Şaka modunu kapat', 'tekrarlamayı bırak', 'normal moda dön' → acik=false.",

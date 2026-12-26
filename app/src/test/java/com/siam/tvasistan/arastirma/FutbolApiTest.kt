@@ -160,4 +160,34 @@ class FutbolApiTest {
         val r = FutbolApi.sorgula("", "canli", "Amedspor")
         assertTrue(r.getBoolean("yedek_gerekli")); assertEquals("anahtar_yok", r.getString("neden_kodu"))
     }
+
+    // ── Puan durumu / fikstür (26.12.2026: önceden web aramasına gidip "güvenilir sonuç bulamadım" diyordu)
+    private val tablo = JSONObject("""{"errors":[],"response":[{"league":{"id":203,"season":2026,"standings":[[
+        {"rank":2,"team":{"name":"Trabzonspor"},"points":34,"goalsDiff":21,"form":"GGGGM","all":{"played":16,"win":10,"draw":4,"lose":2,"goals":{"for":33,"against":12}}},
+        {"rank":1,"team":{"name":"Galatasaray"},"points":39,"goalsDiff":18,"form":"WDWWD","all":{"played":16,"win":12,"draw":3,"lose":1,"goals":{"for":35,"against":17}}},
+        {"rank":3,"team":{"name":""},"points":1,"all":{"played":1}}]]}}]}""")
+
+    @Test fun puanTablosuSiraylaAyrisir() {
+        val l = FutbolApi.puanTablosu(tablo)
+        assertEquals(2, l.size)                       // adsız satır atlanır
+        assertEquals("Galatasaray", l[0].takim); assertEquals(39, l[0].puan); assertEquals(16, l[0].o)
+        assertEquals(12, l[0].g); assertEquals(18, l[0].av); assertEquals(35, l[0].atilan)
+        val j = FutbolApi.siraJson(l[1])
+        assertEquals(2, j.getInt("sira")); assertEquals(34, j.getInt("p")); assertEquals("GGGGM", j.getString("form"))
+        assertTrue(FutbolApi.puanTablosu(JSONObject("""{"errors":[],"response":[]}""")).isEmpty())
+    }
+
+    @Test fun guncelSezonOkunur() {
+        val j = JSONObject("""{"response":[{"league":{"id":203},"seasons":[{"year":2025,"current":false},{"year":2026,"current":true}]}]}""")
+        assertEquals(2026, FutbolApi.guncelSezon(j))
+        assertNull(FutbolApi.guncelSezon(JSONObject("""{"response":[{"seasons":[{"year":2025,"current":false}]}]}""")))
+        assertNull(FutbolApi.guncelSezon(JSONObject("{}")))
+    }
+
+    @Test fun puanDurumuAnahtarsizYedek() {
+        for (k in listOf("puan_durumu", "fikstur", "sonuclar")) {
+            val r = FutbolApi.sorgula("", k, "")
+            assertTrue(r.getBoolean("yedek_gerekli")); assertEquals("anahtar_yok", r.getString("neden_kodu"))
+        }
+    }
 }

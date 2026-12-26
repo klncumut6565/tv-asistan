@@ -172,6 +172,41 @@ object FutbolApi {
         }
     }
 
+    // ───── PUAN DURUMU ve LİG FİKSTÜRÜ (26.12.2026: önceden genel web aramasına gidiyordu; kaynaklar farklı sezon/hafta
+    // gösterip çeliştiği için Jülide "güvenilir sonuç bulamadım" diyordu) ─────
+
+    /** Trendyol Süper Lig'in API-Football kimliği. */
+    const val SUPER_LIG = 203
+
+    /** /leagues?id=…&current=true → güncel sezon yılı (2026 = 2026/2027); yoksa null. */
+    fun guncelSezon(j: JSONObject): Int? {
+        val s = j.optJSONArray("response")?.optJSONObject(0)?.optJSONArray("seasons") ?: return null
+        return (0 until s.length()).mapNotNull { s.optJSONObject(it) }.firstOrNull { it.optBoolean("current") }
+            ?.takeIf { it.has("year") }?.optInt("year")
+    }
+
+    data class Sira(val sira: Int, val takim: String, val o: Int, val g: Int, val b: Int, val m: Int,
+                    val atilan: Int, val yenilen: Int, val av: Int, val puan: Int, val form: String)
+
+    /** /standings yanıtı → ana grup sıralaması (sıra numarasına göre). Grup yoksa boş. */
+    fun puanTablosu(j: JSONObject): List<Sira> {
+        val gruplar = j.optJSONArray("response")?.optJSONObject(0)?.optJSONObject("league")?.optJSONArray("standings") ?: return emptyList()
+        val grup = gruplar.optJSONArray(0) ?: return emptyList()
+        return (0 until grup.length()).mapNotNull { i ->
+            val t = grup.optJSONObject(i) ?: return@mapNotNull null
+            val ad = t.optJSONObject("team")?.optString("name").orEmpty()
+            val tum = t.optJSONObject("all") ?: return@mapNotNull null
+            val gol = tum.optJSONObject("goals")
+            if (ad.isBlank() || !t.has("rank") || !t.has("points")) return@mapNotNull null
+            Sira(t.optInt("rank"), ad, tum.optInt("played"), tum.optInt("win"), tum.optInt("draw"), tum.optInt("lose"),
+                gol?.optInt("for") ?: 0, gol?.optInt("against") ?: 0, t.optInt("goalsDiff"), t.optInt("points"), t.optString("form"))
+        }.sortedBy { it.sira }
+    }
+
+    /** Sıra satırı → kısa JSON (modele). */
+    fun siraJson(r: Sira): JSONObject = JSONObject().put("sira", r.sira).put("takim", r.takim).put("o", r.o)
+        .put("g", r.g).put("b", r.b).put("m", r.m).put("av", r.av).put("p", r.puan).apply { if (r.form.isNotBlank()) put("form", r.form) }
+
     // Takım adı eşleştirme: "Amedspor" ↔ "Amed SK", "Çorumspor" ↔ "Çorum FK", "Başakşehir" ↔ "Istanbul Basaksehir"
     private val GENEL_EK = setOf("sk", "fk", "jk", "as", "fc", "cf", "sc", "ac", "spor", "kulubu", "futbol", "kulub", "belediyespor")
 
@@ -298,6 +333,8 @@ object FutbolApi {
      */
     fun sorgula(anahtar: String, kapsam: String, takim: String, simdi: Long = System.currentTimeMillis()): JSONObject {
         if (anahtar.isBlank()) return yedek("anahtar_yok", "API-Football anahtarı kurulmamış")
+        if (kapsam == "puan_durumu") return tablo(anahtar, takim, simdi)
+        if (kapsam == "fikstur" || kapsam == "sonuclar") return fikstur(anahtar, kapsam == "sonuclar", takim, simdi)
         val tz = "&timezone=Europe/Istanbul"
         fun sonuc(ozetler: List<JSONObject>, yas: Long, not: String) = JSONObject()
             .put("kaynak", "API-Football (resmî maç verisi)")
@@ -375,5 +412,58 @@ object FutbolApi {
         if (secili.isEmpty()) return sonuc(emptyList(), gYas, "Bugün Türkiye liglerinde ve UEFA/uluslararası kupalarda API'de maç görünmüyor.")
         return sonuc(secili.take(12).map { macOzeti(it, false) }, gYas,
             "Toplam ${secili.size} maç" + (if (secili.size > 12) "; ilk 12 verildi, 3-5 tanesini söyle, devamını sor." else "."))
+    }
+
+    /** Güncel Süper Lig sezonu (günde bir istek) ya da yedek nedeni. */
+    private fun sezon(anahtar: String, simdi: Long): Pair<Int?, JSONObject?> {
+        val (j, _) = istek(anahtar, "/leagues?id=$SUPER_LIG&current=true", 86_400_000L, simdi)
+        hataTuru(j)?.let { return null to yedek(it.first, it.second) }
+        return (guncelSezon(j!!) ?: return null to yedek("sezon_yok", "API'de Süper Lig'in güncel sezonu görünmüyor")) to null
+    }
+
+    private fun sezonAdi(s: Int) = "$s/${s + 1}"
+
+    /** Süper Lig puan durumu (10 dk önbellek). [takim] verilirse o takımın satırı ayrıca döner. */
+    private fun tablo(anahtar: String, takim: String, simdi: Long): JSONObject {
+        val (s, h) = sezon(anahtar, simdi); if (s == null) return h!!
+        val (j, yas) = istek(anahtar, "/standings?league=$SUPER_LIG&season=$s", 600_000L, simdi)
+        hataTuru(j)?.let { return yedek(it.first, it.second) }
+        val l = puanTablosu(j!!)
+        if (l.isEmpty()) return yedek("tablo_bos", "API'de ${sezonAdi(s)} Süper Lig puan durumu boş geldi")
+        val sonuc = JSONObject().put("kaynak", "API-Football (resmî lig verisi)").put("lig", "Trendyol Süper Lig").put("sezon", sezonAdi(s))
+            .put("veri_saati", java.time.Instant.ofEpochMilli(simdi - yas).atZone(IST).toLocalTime().toString().take(5))
+            .put("en_cok_oynanan_mac", l.maxOf { it.o })
+            .put("tablo", JSONArray(l.map { siraJson(it) }))
+            .put("not", "o=oynanan, g/b/m=galibiyet/beraberlik/mağlubiyet, av=averaj, p=puan. Tablonun tamamını OKUMA: ilk 3-5 sırayı " +
+                "(ve sorulan takımı) söyle, devamını isterse oku. Sayıları yalnız bu tablodan söyle.")
+        val p = takimParcalari(takim).firstOrNull()
+        if (p != null) {
+            val t = l.firstOrNull { esles(p, it.takim) }
+            if (t != null) sonuc.put("sorulan_takim", siraJson(t)) else sonuc.put("sorulan_takim_notu", "'$p' tabloda bulunamadı; adını kullanıcıya sor")
+        }
+        return sonuc
+    }
+
+    /** Süper Lig fikstürü: önümüzdeki 7 gün ya da ([gecmis]) son 7 günün sonuçları (3 dk önbellek). */
+    private fun fikstur(anahtar: String, gecmis: Boolean, takim: String, simdi: Long): JSONObject {
+        val (s, h) = sezon(anahtar, simdi); if (s == null) return h!!
+        val gun = java.time.Instant.ofEpochMilli(simdi).atZone(IST).toLocalDate()
+        val (bas, son) = if (gecmis) gun.minusDays(7) to gun else gun to gun.plusDays(7)
+        val (j, yas) = istek(anahtar, "/fixtures?league=$SUPER_LIG&season=$s&from=$bas&to=$son&timezone=Europe/Istanbul", 180_000L, simdi)
+        hataTuru(j)?.let { return yedek(it.first, it.second) }
+        var l = maclar(j!!).sortedBy { it.tarih }
+        l = if (gecmis) l.filter { durumTuru(it.kisa) == "bitti" } else l.filter { durumTuru(it.kisa) != "bitti" }
+        takimParcalari(takim).firstOrNull()?.let { p -> l = l.filter { esles(p, it.ev) || esles(p, it.dep) } }
+        val sonuc = JSONObject().put("kaynak", "API-Football (resmî maç verisi)").put("lig", "Trendyol Süper Lig").put("sezon", sezonAdi(s))
+            .put("veri_saati", java.time.Instant.ofEpochMilli(simdi - yas).atZone(IST).toLocalTime().toString().take(5))
+            .put("aralik", "$bas – $son")
+            .put("maclar", JSONArray(l.take(14).map { macOzeti(it, false).put("tarih", it.tarih.take(16).replace('T', ' ')) }))
+        sonuc.put("not", when {
+            l.isEmpty() && gecmis -> "Son 7 günde biten Süper Lig maçı yok."
+            l.isEmpty() -> "Önümüzdeki 7 günde Süper Lig maçı görünmüyor (lig arası olabilir)."
+            gecmis -> "Son 7 günün BİTMİŞ maçları (en eski önce). Hepsini okuma; son haftanın birkaç sonucunu söyle, devamını sor."
+            else -> "Önümüzdeki 7 günün maçları; saatler İstanbul saatidir. Hepsini okuma; ilk birkaçını söyle, devamını sor."
+        })
+        return sonuc
     }
 }
