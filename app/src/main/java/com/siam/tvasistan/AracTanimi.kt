@@ -124,13 +124,13 @@ object AracTanimi {
                 P("takim", "STRING", "mac: takım(lar), kullanıcının söylediği gibi (ör. 'Amedspor - Çorum FK', 'Galatasaray'); liste soruluyorsa boş"),
                 P("kapsam", "STRING", "mac: canli (şu an / kaç kaç / dakika / golcü), bugun (bugünkü maçlar), siradaki (takımın GELECEK maçı), son (takımın oynanıp BİTMİŞ son maçı: 'en son kimle oynadı', 'son maçı kaç kaç bitti', 'o maçta golleri kim attı'), puan_durumu (Süper Lig puan tablosu / 'Galatasaray kaçıncı'), fikstur (Süper Lig önümüzdeki 7 günün maçları), sonuclar (Süper Lig son 7 günün sonuçları)", listOf("canli", "bugun", "siradaki", "son", "puan_durumu", "fikstur", "sonuclar"))
             ), listOf("islem")))
-        .put(fn("hafiza", "Kalıcı bellek. hatirla: YALNIZ kullanıcı 'bunu hatırla / unutma / kaydet' derse ya da sen sorup EVET derse (kendiliğinden kayıt YOK; şifre, kimlik/kart no, sağlık bilgisi kaydedilmez); unut: kayıt siler ('hepsi' için önce emin misin diye sor); listele: kayıtlı bilgiler; youtube_profili / prime_profili: o uygulamanın 'Kim izliyor?' ekranında seçilecek profili kaydeder, ikisi AYRIDIR ('Prime profilim İbrahim' → prime_profili; boş ad tercihi siler).",
+        .put(fn("hafiza", "Kalıcı bellek. hatirla: YALNIZ kullanıcı 'bunu hatırla / unutma / kaydet' derse ya da sen sorup EVET derse (kendiliğinden kayıt YOK; şifre, kimlik/kart no, sağlık bilgisi kaydedilmez); unut: kayıt siler ('hepsi' için önce emin misin diye sor); listele: kayıtlı bilgiler; youtube_profili / prime_profili / tvplus_profili: o uygulamanın 'Kim izliyor?' ekranında seçilecek profili kaydeder, hepsi AYRIDIR ('Prime profilim İbrahim' → prime_profili; 'TV+'ta Çocuk profilini kullan' → tvplus_profili, TV+ varsayılanı Admin; boş ad tercihi siler).",
             listOf(
-                P("islem", "STRING", "Ne yapılacak", listOf("hatirla", "unut", "listele", "youtube_profili", "prime_profili")),
+                P("islem", "STRING", "Ne yapılacak", listOf("hatirla", "unut", "listele", "youtube_profili", "prime_profili", "tvplus_profili")),
                 P("bilgi", "STRING", "hatirla: kısa, kendi başına anlaşılır cümle"),
                 P("kategori", "STRING", "hatirla: tercih, kisi, cihaz, rutin ya da diger", listOf("tercih", "kisi", "cihaz", "rutin", "diger")),
                 P("aranan", "STRING", "unut: silinecek kaydın içinde geçen kelime(ler) ya da 'hepsi'"),
-                P("ad", "STRING", "youtube_profili / prime_profili: profil adı, ekranda göründüğü gibi")
+                P("ad", "STRING", "youtube_profili / prime_profili / tvplus_profili: profil adı, ekranda göründüğü gibi")
             ), listOf("islem")))
         .put(fn("sohbet", "Sohbetin kendisi. Normal sohbet için bu aracı ÇAĞIRMA; saka_ac YALNIZ kullanıcı açıkça 'şaka modunu aç', 'söylediklerimi tekrarla' ya da 'dediklerimi tekrar et' derse. kapat: sohbeti bitirir ve Jülide'yi kapatır (YALNIZ kullanıcı açıkça 'sohbeti kapat', 'Jülide kapan', 'görüşürüz' derse); saka_ac: ŞAKA modu (kullanıcının sözlerini aynen tekrar et); saka_kapat: normal moda dön.",
             listOf(P("islem", "STRING", "Ne yapılacak", listOf("kapat", "saka_ac", "saka_kapat"))), listOf("islem")))
@@ -196,6 +196,8 @@ object AracTanimi {
             ), listOf("ad")))
         .put(fn("icerik_ara", "TV'nin genel içerik araması (tüm uygulamalar). Film/dizi için KULLANMA; abonelikte_ara kullan.",
             listOf(P("sorgu", "STRING", "Aranacak film/dizi/kişi adı")), listOf("sorgu")))
+        .put(fn("tvplus_profili", "TV+ 'Kim izliyor?' ekranında hangi profilin seçileceğini kaydeder (varsayılan Admin; Prime/YouTube'dan ayrı). Boş ad: Admin'e döner.",
+            listOf(P("ad", "STRING", "Profil adı, ekranda göründüğü gibi")), listOf("ad")))
         .put(fn("prime_profili", "Prime Video 'Kim izliyor?' ekranında hangi profilin seçileceğini kaydeder (YouTube'dan ayrı). Boş ad: kayıtlı tercihi siler.",
             listOf(P("ad", "STRING", "Profil adı, ekranda göründüğü gibi")), listOf("ad")))
         .put(fn("youtube_profili", "YouTube açılırken çıkan 'Kim izliyor?' ekranında hangi profilin seçileceğini kaydeder ('YouTube'da Umut profilini kullan', 'YouTube profilim Ayşe'). Boş ad: kayıtlı tercihi siler (YouTube'da ilk kişisel hesap seçilir). youtube_oynat 'hangi profil?' diye sorulmasını isterse kullanıcının cevabını bununla kaydet ve youtube_oynat'ı tekrar çağır.",

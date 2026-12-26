@@ -211,6 +211,10 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
                 ayar.youtubeProfili = ad
                 tamam(if (ad.isEmpty()) "YouTube profil tercihi silindi; 'Kim izliyor?' ekranında YouTube'da ilk kişisel hesap seçilecek (Prime'da birden çok profil varsa kullanıcıya sorulacak)." else "YouTube'da '$ad' profili seçilecek (kaydedildi).")
             }
+            "tvplus_profili" -> a.optString("ad").trim().let { ad ->
+                ayar.tvplusProfili = ad.ifEmpty { "Admin" }
+                tamam("TV+'ta '${ayar.tvplusProfili}' profili seçilecek (kaydedildi; Prime/YouTube profilleri değişmedi).")
+            }
             "prime_profili" -> a.optString("ad").trim().let { ad ->
                 ayar.primeProfili = ad
                 tamam(if (ad.isEmpty()) "Prime profil tercihi silindi." else "Prime Video'da '$ad' profili seçilecek (kaydedildi; YouTube profili değişmedi).")
@@ -931,6 +935,8 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             while (s.aktifPaket != uyg.paket && bekle < 30) { SystemClock.sleep(200); bekle++ }
             SystemClock.sleep(1800)
         }
+        // "Kim izliyor?" ekranı açıksa önce kayıtlı profil (varsayılan Admin) seçilir (26.12.2026)
+        tvPlusProfilGec()?.let { return hata("$it$ek") }
         var yol = "alan_hazir"
         if (yaziAlani() == null) {
             val araOgesi = ogeler().firstOrNull { o ->
@@ -972,6 +978,80 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         Log.i("TvAsistan", "TANI tvplus ara: yol=$yol yazim=$yazim sure_ms=${SystemClock.elapsedRealtime() - bas}")
         return tamam("${uyg.ad} içinde '$ad' arandı" + (if (okunan.isNotBlank()) " (arama kutusunda '$okunan' okundu, DOĞRULANDI)" else "") +
             ". ekrana_bak ile sonuçlara bak, doğru yapımı seçip oynat. Ekran klavyesinde harfleri TEK TEK SEÇME.$ek")
+    }
+
+    /**
+     * TV+ "Kim izliyor?" ekranında kayıtlı profili (varsayılan Admin) seçer. Ekran yoksa null (hiçbir şey yapılmaz).
+     * Yerel OCR adları okur; sarı odak halkası her adın üstündeki simgede sarı piksel sayılarak bulunur. Odak hedefte
+     * değilse yalnız sağ/sol, her basıştan sonra yeniden ölçülür. Tamam'dan ÖNCE odak hedefte olmalı; Profil ekle /
+     * düzenle seçilmez. Emin olunamazsa Prime'daki yerel yola, o da olmazsa kullanıcıya sorulur. Hata metni ya da null.
+     */
+    private fun tvPlusProfilGec(): String? {
+        val ad = ayar.tvplusProfili
+        fun oku(): Pair<List<ProfilHizli.Yazi>, Map<String, Int>>? {
+            val b = ekranGoruntusu.bitmap(1920) ?: return null
+            return try {
+                val l = yaziTanima.oku(b).map { ProfilHizli.Yazi(it.metin, it.kutu.left.toDouble() / b.width, it.kutu.top.toDouble() / b.height,
+                    it.kutu.right.toDouble() / b.width, it.kutu.bottom.toDouble() / b.height) }
+                val h = ProfilHizli.hedef(l, ad) ?: return l to emptyMap()
+                l to ProfilHizli.satirAdlari(l, h).associate { y -> y.metin to sariSayisi(b, y) }
+            } finally { b.recycle() }
+        }
+        val (ilk, sarilar0) = try { oku() } catch (e: Exception) { null } ?: return null
+        if (!ProfilHizli.profilEkraniMi(ilk)) return null
+        val hedef = ProfilHizli.hedef(ilk, ad)
+            ?: return "TV+ 'Kim izliyor?' ekranında '$ad' profili bulunamadı. Kullanıcıya hangi profil olduğunu sor; söyleyince hafiza(islem=tvplus_profili, ad=...) ile kaydet ve tekrar dene."
+        val satir = ProfilHizli.satirAdlari(ilk, hedef)
+        var sarilar = sarilar0
+        var basilan = 0
+        repeat(5) {
+            if (gorselGezgin.iptalEdildi) return GorselGezgin.IPTAL_MESAJI
+            val odak = ProfilHizli.odaktakiProfil(sarilar)
+            Log.i("TvAsistan", "TANI tvplus profil: hedef='$ad' sarı=$sarilar odak=${odak ?: "belirsiz"} tus=$basilan")
+            if (odak == null) {
+                // Emin değil: Prime'daki yerel yol (odak kare farkıyla ölçülür, tamam'dan önce adla tam eşleşme)
+                return if (profilHizliSec(ad, "TV+") == ProfilHizliSonuc.SECILDI) null
+                else "TV+ profil ekranında '$ad' güvenle seçilemedi (odak belirsiz). Kullanıcıdan profili seçmesini iste; Çocuk/Profil ekle'ye BASMA."
+            }
+            // Tamam yalnız odak HEDEF addayken; "Profil ekle" / "Çocuk" gibi öğedeyse yalnız hedefe doğru yatay hareket
+            val odakYazi = satir.firstOrNull { it.metin == odak }
+            val t = odakYazi?.let { ProfilHizli.yatayTus(it.cx, hedef.cx) }
+            if (odakYazi != null && t == null && Uygulamalar.normal(odak) == Uygulamalar.normal(ad)) {
+                if (!tekBas("tamam")) return "TV+ profil seçilemedi (tamam basılamadı)."
+                repeat(4) {
+                    SystemClock.sleep(900)
+                    val l = try { oku()?.first } catch (e: Exception) { null }
+                    if (l != null && !ProfilHizli.profilEkraniMi(l)) { Log.i("TvAsistan", "TANI tvplus profil: '$ad' seçildi"); SystemClock.sleep(1200); return null }
+                }
+                return "TV+'ta '$ad' profiline basıldı ama profil ekranı kapanmadı."
+            }
+            if (t == null) return "TV+ profil ekranında odak belirsiz; Çocuk/Profil ekle'ye basmamak için durdum."
+            if (!tekBas(t)) return "TV+ profil ekranında tuş basılamadı."
+            basilan++
+            SystemClock.sleep(500)
+            sarilar = (try { oku() } catch (e: Exception) { null } ?: return "TV+ profil ekranı okunamadı.").second
+        }
+        return "TV+ profil ekranında '$ad' seçilemedi (tuş sınırı)."
+    }
+
+    /** Profil adının ÜSTÜNDEKİ simge bölgesindeki sarı piksel sayısı (odak halkası sarıdır). */
+    private fun sariSayisi(b: android.graphics.Bitmap, y: ProfilHizli.Yazi): Int {
+        val x0 = ((y.cx - 0.07) * b.width).toInt().coerceIn(0, b.width - 1)
+        val x1 = ((y.cx + 0.07) * b.width).toInt().coerceIn(x0 + 1, b.width)
+        val y0 = ((y.y0 - 0.22) * b.height).toInt().coerceIn(0, b.height - 1)
+        val y1 = ((y.y0 - 0.005) * b.height).toInt().coerceIn(y0 + 1, b.height)
+        var n = 0
+        var yy = y0
+        while (yy < y1) {
+            var xx = x0
+            while (xx < x1) {
+                val p = b.getPixel(xx, yy)
+                if (android.graphics.Color.red(p) > 200 && android.graphics.Color.green(p) > 180 && android.graphics.Color.blue(p) < 100) n++
+                xx += 3
+            }
+            yy += 3
+        }
+        return n
     }
 
     private val TVPLUS_TUS = mapOf("yukari" to 19, "asagi" to 20, "sol" to 21, "sag" to 22, "tamam" to 23)
@@ -1942,7 +2022,13 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
                 // Önce doğrudan film sayfası (uygulama kabul ederse), olmazsa uygulama içinde arama
                 val dogrudan = karar.teklif.adres.startsWith("https://") &&
                     baslat(Intent(Intent.ACTION_VIEW, Uri.parse(karar.teklif.adres)).setPackage(uyg.paket))
-                if (dogrudan) { SystemClock.sleep(4000); tamam("${uyg.ad} film sayfası açıldı.") }
+                if (dogrudan) {
+                    SystemClock.sleep(4000)
+                    // TV+ doğrudan bağlantıda da önce "Kim izliyor?" çıkabilir (26.12.2026)
+                    val profilHatasi = if (uyg.paket == Uygulamalar.TVPLUS_PAKET) tvPlusProfilGec() else null
+                    if (profilHatasi != null) return hata("$profilHatasi Kullanıcıya film açıldı DEME.")
+                    tamam("${uyg.ad} film sayfası açıldı.")
+                }
                 else abonelikteAra(film.baslik, karar.uygulama)
             }
             is com.siam.tvasistan.arastirma.FilmKaynagi.Karar.Ucretsiz -> urlAc(karar.teklif.adres)

@@ -172,6 +172,11 @@ class Ayarlar(ctx: Context) {
         get() = p.getString("prime_profili", "").orEmpty().ifBlank { youtubeProfili }
         set(v) = p.edit().putString("prime_profili", v.take(60)).apply()
 
+    /** TV+ "Kim izliyor?" profili (Prime/YouTube'dan ayrı). Varsayılan "Admin" (kullanıcının ana profili, 26.12.2026). */
+    var tvplusProfili: String
+        get() = p.getString("tvplus_profili", null) ?: "Admin"
+        set(v) = p.edit().putString("tvplus_profili", v.take(60)).apply()
+
     /** Duygu uyumu tercihi: -1 = uzaktan ayar, 0 = kapalı, 1 = açık. */
     var duyguTercihi: Int
         get() = p.getInt("duygu_tercihi", -1)

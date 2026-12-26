@@ -37,7 +37,7 @@ object AracYonlendirici {
         "tv" to listOf("kaynak_degistir", "kaynaklari_listele", "kapat", "uyku_kur", "uyku_iptal", "uyku_durum", "durum", "guncelle", "ayarlar"),
         "kutu" to listOf("kisayol_calistir", "kayit_baslat", "kaydet", "sil", "listele", "giris_ayarla"),
         "bilgi" to listOf("mac", "arastir", "doviz", "hava", "saat"),
-        "hafiza" to listOf("hatirla", "unut", "listele", "youtube_profili", "prime_profili"),
+        "hafiza" to listOf("hatirla", "unut", "listele", "youtube_profili", "prime_profili", "tvplus_profili"),
         "sohbet" to listOf("kapat", "saka_ac", "saka_kapat"),
     )
 
@@ -149,6 +149,7 @@ object AracYonlendirici {
                 "listele" -> c("hatirladiklarim")
                 "youtube_profili" -> c("youtube_profili", al(a, "ad"))
                 "prime_profili" -> c("prime_profili", al(a, "ad"))
+                "tvplus_profili" -> c("tvplus_profili", al(a, "ad"))
                 else -> c(GECERSIZ)
             }
             "sohbet" -> when (islem) {
@@ -227,6 +228,7 @@ object AracYonlendirici {
         "hatirla" to "hafiza(islem=hatirla)", "unut" to "hafiza(islem=unut)", "hatirladiklarim" to "hafiza(islem=listele)",
         "youtube_profili" to "hafiza(islem=youtube_profili)",
         "prime_profili" to "hafiza(islem=prime_profili)",
+        "tvplus_profili" to "hafiza(islem=tvplus_profili)",
         "oturumu_kapat" to "sohbet(islem=kapat)", "saka_modu" to "sohbet(islem=saka_ac/saka_kapat)",
     )
 
