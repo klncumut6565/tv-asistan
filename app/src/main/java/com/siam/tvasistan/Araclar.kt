@@ -954,17 +954,89 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             var b = 0
             while (yaziAlani() == null && b < 15) { SystemClock.sleep(200); b++ }
         }
-        val y = if (yaziAlani() != null) yaz(ad, gonder = true) else hata("yazı alanı ağaçta yok")
-        val yazim = if (!y.has("hata")) "erisilebilirlik" else try {
-            adb.metinYaz(ad); adb.tuslar(listOf(66)); "adb"
-        } catch (e: Exception) {
-            Log.i("TvAsistan", "TANI tvplus ara: yol=$yol yazim=hata ${e.message?.take(60)}")
-            return hata("${uyg.ad} arama ekranı açıldı ama '$ad' yazılamadı (${e.message?.take(60)}). Ekran klavyesinde harfleri TEK TEK SEÇME; kullanıcıya söyle.$ek")
+        // Yazı alanı ağaçta varsa erişilebilirlikle; yoksa TV+'ın KENDİ harf ızgarası (ADB "input text" oraya ulaşmaz,
+        // 26.12.2026 TV fotoğrafı) — tuş yolu hesaplanır, sonra OCR ile kutudan doğrulanır
+        val yazim: String
+        val okunan: String
+        if (yaziAlani() != null && !yaz(ad, gonder = true).has("hata")) { yazim = "erisilebilirlik"; okunan = "" }
+        else {
+            val k = tvPlusIzgarayaYaz(ad)
+            if (k.has("hata")) {
+                Log.i("TvAsistan", "TANI tvplus ara: yol=$yol yazim=izgara HATA ${k.optString("hata").take(100)} sure_ms=${SystemClock.elapsedRealtime() - bas}")
+                return hata("${k.optString("hata")} Ekran klavyesinde harfleri TEK TEK SEÇME (gezinmeyle de); kullanıcıya söyle.$ek")
+            }
+            yazim = "izgara"; okunan = k.optString("okunan")
         }
-        SystemClock.sleep(2000)
+        SystemClock.sleep(1500)
         Log.i("TvAsistan", "TANI tvplus ara: yol=$yol yazim=$yazim sure_ms=${SystemClock.elapsedRealtime() - bas}")
-        return tamam("${uyg.ad} içinde '$ad' yazılıp arandı (DOĞRULANMADI). ekrana_bak ile sonuçlara bak, doğru yapımı seçip oynat. " +
-            "Arama kutusu boşsa ya da yanlış yazıldıysa ekran klavyesinde harfleri TEK TEK SEÇME; kullanıcıya söyle.$ek")
+        return tamam("${uyg.ad} içinde '$ad' arandı" + (if (okunan.isNotBlank()) " (arama kutusunda '$okunan' okundu, DOĞRULANDI)" else "") +
+            ". ekrana_bak ile sonuçlara bak, doğru yapımı seçip oynat. Ekran klavyesinde harfleri TEK TEK SEÇME.$ek")
+    }
+
+    /** TV+ arama kutusunun yazısı (yerel OCR; ekranın üst-sol bölgesi). Görüntü alınamazsa null. */
+    private fun tvPlusKutuYazisi(b: android.graphics.Bitmap): String =
+        yaziTanima.oku(b).filter { st ->
+            val cx = (st.kutu.left + st.kutu.right) / 2.0 / b.width; val cy = (st.kutu.top + st.kutu.bottom) / 2.0 / b.height
+            cy < 0.14 && cx in 0.12..0.55
+        }.joinToString(" ") { it.metin }
+
+    /** Ekranın sol yarısındaki SARI odak kutusunun merkezi (oran); yoksa null. */
+    private fun sariOdak(b: android.graphics.Bitmap): Pair<Double, Double>? {
+        val g = b.width; val y = b.height
+        var n = 0; var sx = 0L; var sy = 0L
+        var yy = 0
+        while (yy < y * 6 / 10) {
+            var xx = 0
+            while (xx < g * 6 / 10) {
+                val p = b.getPixel(xx, yy)
+                if (android.graphics.Color.red(p) > 200 && android.graphics.Color.green(p) > 180 && android.graphics.Color.blue(p) < 90) { n++; sx += xx; sy += yy }
+                xx += 4
+            }
+            yy += 4
+        }
+        return if (n < 30) null else (sx.toDouble() / n / g) to (sy.toDouble() / n / y)
+    }
+
+    /**
+     * TV+ harf ızgarasına yazar: odak 'a'da olmalı (değilse bir kez SAĞ ile ızgaraya girmeyi dener), kutu boş olmalı.
+     * Tuşlar tek tek ~120 ms arayla (toplu gönderimde basış kaçabilir). Sonra kutu OCR ile okunur; uyuşmazsa hata.
+     */
+    private fun tvPlusIzgarayaYaz(ad: String): JSONObject {
+        val metin = TvPlusKlavye.yazilacak(ad)
+        if (metin.isEmpty()) return hata("'$ad' TV+ klavyesindeki harflerle yazılamıyor.")
+        fun kare() = ekranGoruntusu.bitmap() ?: throw IllegalStateException(ekranGoruntusu.sonHata ?: "ekran görüntüsü alınamadı")
+        return try {
+            var b = kare()
+            var odak: Pair<Double, Double>? = null
+            try {
+                val once = tvPlusKutuYazisi(b)
+                if (!TvPlusKlavye.kutuBosMu(once)) return hata("TV+ arama kutusunda zaten yazı var ('${once.take(30)}'); üstüne yazmadım.")
+                odak = sariOdak(b)
+            } finally { b.recycle() }
+            if (odak == null || !TvPlusKlavye.odakAdaMi(odak.first, odak.second)) {
+                adb.tuslar(listOf(22)); SystemClock.sleep(500)
+                b = kare()
+                try { odak = sariOdak(b) } finally { b.recycle() }
+            }
+            Log.i("TvAsistan", "TANI tvplus klavye: odak=${odak?.let { "%.2f,%.2f".format(it.first, it.second) } ?: "yok"} metin='$metin'")
+            if (odak == null || !TvPlusKlavye.odakAdaMi(odak.first, odak.second))
+                return hata("TV+ klavyesinde odak 'a' harfinde değil; tuş yolu hesaplanamadı, yazmadım.")
+            val kod = mapOf("yukari" to 19, "asagi" to 20, "sol" to 21, "sag" to 22, "tamam" to 23)
+            val yol = TvPlusKlavye.yol(metin)
+            for (t in yol) {
+                if (gorselGezgin.iptalEdildi) return hata(GorselGezgin.IPTAL_MESAJI)
+                adb.tuslar(listOf(kod.getValue(t))); SystemClock.sleep(120)
+            }
+            SystemClock.sleep(900)
+            b = kare()
+            val okunan = try { tvPlusKutuYazisi(b) } finally { b.recycle() }
+            val dogru = TvPlusKlavye.dogruYazildiMi(okunan, metin)
+            Log.i("TvAsistan", "TANI tvplus klavye: ${yol.size} tuş, kutu='${okunan.take(40)}' dogru=$dogru")
+            if (!dogru) hata("TV+ klavyesine '$metin' yazmayı denedim ama kutuda '${okunan.ifBlank { "boş" }.take(30)}' görünüyor; DOĞRULANAMADI.")
+            else tamam("yazıldı").put("okunan", okunan.take(40))
+        } catch (e: Exception) {
+            hata("TV+ klavyesine yazılamadı: ${e.message?.take(80)}.")
+        }
     }
 
     private fun arayuzdeAra(paket: String, gorunenAd: String, ad: String, ek: String, sonraki: String): JSONObject {
@@ -1949,7 +2021,10 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
                 if (tik) null else gezginEylemi(GorselGezgin.Eylem.Tikla(e.oge.x, e.oge.y))
             }
         }
-        is GorselGezgin.Eylem.Yaz -> {
+        is GorselGezgin.Eylem.Yaz -> if (s.aktifPaket == Uygulamalar.TVPLUS_PAKET && yaziAlani() == null)
+            // TV+ kendi harf ızgarasını çizer; ADB "input text" ulaşmaz → sahte "yazıldı" yerine dürüst hata (26.12.2026)
+            "TV+ ekran klavyesine 'yaz' eylemiyle yazılamaz. Harfleri tek tek SEÇME; durum=olmuyor de (arama Jülide'nin TV+ aramasıyla yapılır)."
+        else {
             val r = yaz(e.metin, e.gonder)
             if (!r.has("hata")) null
             else try { adb.metinYaz(e.metin); if (e.gonder) adb.tuslar(listOf(66)); null } catch (ex: Exception) { r.optString("hata") }
