@@ -32,7 +32,7 @@ object AracTanimi {
      * açıklamaları [eskiBildirimler]'de belge olarak durur.
      */
     fun bildirimler(): JSONArray = JSONArray()
-        .put(fn("uygulama", "TV uygulamaları. ac: adı verilen uygulamayı açar (TV+ uygulama DEĞİL, tv kaynak_degistir); kapat: uygulamayı kapatır (ad boşsa ekrandaki); listele: kurulu uygulamalar.",
+        .put(fn("uygulama", "TV uygulamaları. ac: adı verilen uygulamayı açar ('TV+' = TV'deki TV+ uygulaması; HDMI'deki TV+ KUTUSU için tv kaynak_degistir); kapat: uygulamayı kapatır (ad boşsa ekrandaki); listele: kurulu uygulamalar.",
             listOf(P("islem", "STRING", "ac, kapat, listele", listOf("ac", "kapat", "listele")),
                 P("ad", "STRING", "Uygulama adı, kullanıcının söylediği gibi")), listOf("islem")))
         .put(fn("icerik", "Film, dizi, şarkı, video AÇ/İZLE/DİNLE/ARA isteklerinin HEPSİ. Hangi uygulamada açılacağını Jülide kendisi seçer: platform söylendiyse o platform; söylenmediyse ŞU AN AÇIK uygulama (YouTube açıksa YouTube'da oynatır, tarayıcı açıksa orada arar); o da yoksa filmi yasal yayında olduğu abonelik/ücretsiz platformda açar, diğer türlerde gerekirse 'soru_sor' döndürür (o zaman hiçbir şey açılmamıştır, kullanıcıya platformu sor ve platform ile tekrar çağır).",

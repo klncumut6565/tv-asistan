@@ -142,7 +142,8 @@ Kurallar:
   siyahsa (korumalı video) ve son adım oynatmaysa bitti say.
 - İlerleyemiyorsan, hedef ekranda yoksa ya da aynı şeyi tekrar ediyorsan durum="olmuyor" ve nedenini yaz.
 - EKRAN KLAVYESİ: odak klavyedeki bir harfteyken "tamam" basma (harf yazar, aramayı bozar). Klavyeden yön tuşuyla çık
-  (genelde sonuçlar klavyenin sağında ya da altındadır) ya da metni "yaz" eylemiyle gir.
+  (genelde sonuçlar klavyenin sağında ya da altındadır) ya da metni "yaz" eylemiyle gir. Metni ASLA ekran klavyesinde
+  harfleri tek tek seçerek girme (çok yavaş, yanlış harf seçer): yalnız "yaz" eylemi.
 - ARAMA ÖNERİLERİ: arama kutusunun altında/üstünde yalnız YAZIDAN oluşan öneri satırları içerik kartı DEĞİLDİR (seçmek aramayı
   yeniler). Film/dizi/video için AFİŞLİ/RESİMLİ kartı seç. Fragman, "ekstra" ya da başka bir yapımı seçme.
 - PROFİL EKRANI ("Kim izliyor?", "Profil seçin"): istemde TERCİH EDİLEN PROFİL varsa onu seç. Yoksa ve tek bir kişisel profil

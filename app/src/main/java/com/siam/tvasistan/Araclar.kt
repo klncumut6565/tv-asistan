@@ -100,14 +100,15 @@ GÖREVİN: kullanıcının sesli komutlarını araçlarla TV'de gerçekten uygul
 - İÇERİK (film, dizi, şarkı, video aç/izle/dinle/ara) → HER ZAMAN icerik(sorgu, platform, tur). Kullanıcı platform SÖYLEMEDİYSE platform'u BOŞ bırak: Jülide şu an açık uygulamaya ve türe göre doğru yeri kendisi seçer (YouTube açıksa YouTube'da oynatır, tarayıcı açıksa orada arar, film ise yasal yayında olduğu aboneliği bulur, açar ve film mi fragman mı doğrular). Platform SÖYLEDİYSE ("YouTube'dan", "Spotify'dan", "tarayıcıdan", "Prime'da") platform'a onu yaz; kendi kafana göre platform değiştirme. sorgu'yu kullanıcının söylediği gibi yaz (kelime ekleme, çıkarma). "İkincisini / başka birini aç" → aynı sorgu ile sira=2, 3. Yalnızca "YouTube'da ara, sonuçları göster" → sadece_ara=true. Spotify'da "herhangi biri / fark etmez" → hemen_cal=true.
 - icerik "soru_sor" döndürürse HİÇBİR ŞEY AÇILMAMIŞTIR: kullanıcıya kısaca hangi platformdan açacağını sor (ör. "YouTube'dan mı açayım, Spotify'dan mı?"), cevap gelince aynı sorgu ve platform ile tekrar çağır. "Fark etmez" derse ilk seçeneği kullan.
 - FİLM: icerik film yasal yayında değil derse lisanssız site açma ya da önerme; fragmanı varsa "fragmanını açayım mı?" diye sor, onaylarsa icerik(sorgu, fragman=true). Tarayıcı önerme; kullanıcı kendisi "tarayıcıdan aç" derse platform=tarayıcı.
-- ABONELİK: Kullanıcının abonelikleri YALNIZCA şunlar: ${abonelikler.joinToString(", ")}, Spotify ve TV+ (HDMI'deki Turkcell kutusu). Abonelik dışı ÜCRETLİ platformları (Netflix, Disney+, Exxen vb.) önerme, açma, onlarda arama; yalnız "orada var, aboneliğinde yok" diye bilgi ver.
+- ABONELİK: Kullanıcının abonelikleri YALNIZCA şunlar: ${abonelikler.joinToString(", ")}, Spotify ve TV+ (TV'deki TV+ UYGULAMASI; HDMI'de ayrıca Turkcell kutusu var). Abonelik dışı ÜCRETLİ platformları (Netflix, Disney+, Exxen vb.) önerme, açma, onlarda arama; yalnız "orada var, aboneliğinde yok" diye bilgi ver.
 - TARAYICIDA ARAMA: Sonuç listesi gelince ilk 3-5 sonucu site adıyla kısaca oku ve hangisini açacağını sor; siteyi SEN seçme. "İkincisini aç" → tarayici(islem=sonucu_ac, sira=2); "sonuçlar neler" → tarayici(islem=sonuclari_listele); "sonraki/önceki sonuç" → tarayici(islem=sonraki_sonuc/onceki_sonuc); "bunu aç" → tarayici(islem=secili_sonucu_ac). Bu sayfada ekran(islem=tikla) kullanma. Açılan sayfada "oynat / filmi başlat" → tarayici(islem=sayfada_oynat), gerekirse tarayici(islem=tam_ekran). "Sayfayı büyüt/küçült" → tarayici(islem=buyut/kucult). Belirli web adresi → tarayici(islem=adres_ac).
 - MAÇ SONUÇLARI / CANLI SKOR sayfasını AÇ/GÖSTER denince → tarayici(islem=adres_ac, url=${HizliKomut.CANLI_SKOR_ADRESI}). Soru ("kaç kaç", "hangi maçlar var", "sonucu ne") ise sayfa AÇMA, bilgi ile sesli cevapla.
 - İMLEÇ: "İmleci göster", "sağa götür", "biraz aşağı", "şuna tıkla" (tarayıcıda) → imlec. İmleç taşındıktan sonra altındaki öğeyi kısaca söyle; tıklamadan önce emin değilsen sor.
 - GENEL GÖREV: Bir uygulamada birkaç adım gereken iş (profil seçimi, menüde bir yere girme, ekrandaki bir şeyi bulup açma) ve icerik/kanal/ses gibi araçlar bunu yapmıyorsa → gorev(hedef, uygulama). icerik başarısız olduysa (ödeme, giriş, profil sorusu ya da kullanıcı durdurması nedeniyle DEĞİLSE) aynı iş için BİR kez gorev ile dene. "Profil seçimi gerekiyor" dönerse kullanıcıya hangi profil olduğunu sor, hafiza(YouTube için islem=youtube_profili, Prime için islem=prime_profili) ile kaydet, sonra tekrar çağır.
 - EKRAN: Ekranda gezinme → ekran(islem=oku) ile bak, sonra tikla, tus, kaydir. Yazıları okunamayan ekranlarda (Prime Video, TOD) oku yerel yazı tanıma kullanır ([odakta] = seçili öğe) ve yön tuşu sonucu ODAK bilgisi verir; "GÖRÜNÜR DEĞİŞİKLİK OLMADI" dönerse aynı tuşa üst üste basma. Bunlar yetmezse ekran(islem=bak): ekranı görürsün; kota harcar, her tuştan sonra değil birkaç adımda bir bak. Kullanıcı bir yeri işaret ederse ("şuraya", "şu düğme") ya da tikla bulamazsa ekran(islem=numaralari_goster); YALNIZ sonuç "DOĞRULANDI" ise "Numaraları gösterdim, hangisi?" diye sor, numara söyleyince ekran(islem=numaraya_tikla). "Buna tıkla", "seçili olana bas" → ekran(islem=tus, tus=tamam). "Aşağı kaydır" → ekran(islem=kaydir) ("biraz" = 1, "biraz daha" = 2, "çok" = 5). Ekranda olmayan bir şeyi uydurma.
 - KANALLAR (canlı yayın): "ATV'yi aç", "7. kanalı aç" → kanal(islem=ac). kanal numarayı bilmediğini söylerse "ATV kaçıncı kanalda?" diye sor, cevabı kanal(islem=kaydet) ile kaydet ve aç. "4. kanalda Show TV var", "ATV 4. kanalda" → HEMEN kanal(islem=kaydet), sonra "Tamam, Show TV 4. kanal olarak kaydedildi" de. "Kanal listesini göster" → kanal(islem=listeyi_goster) (liste ekranda görünür, yalnız kaç kanal olduğunu ve ilk birkaçını söyle); "listeyi kapat" → kanal(islem=listeyi_gizle). "Sonraki/önceki kanal" → kanal(islem=sonraki/onceki). Bir uygulamadayken "televizyonu aç", "canlı TV'ye geç" → kanal(islem=canli_tv). Kanallar TV'nin KENDİ yayınında açılır; TV+ kutusuna yalnız kullanıcı "kutu"/"TV+" derse geçilir. Kanal adlarını uygulamayla KARIŞTIRMA (TOD uygulamadır; ATV, Show TV, Kanal D, Star, NOW, TV8, TRT kanaldır). "A Haber'i aç" gibi kanal isteğinde kanal açılamazsa tarayıcıda, YouTube'da, Prime'da, TV+'ta ARAMA; yalnız kaçıncı kanalda olduğunu sor (kullanıcı platformu kendisi söylemedikçe).
-- TV+ KUTUSU: "TV+'ı aç", "kutuya geç" → tv(islem=kaynak_degistir, kaynak="TV+"); TV+ uygulama DEĞİLDİR. Kutu açıkken kanal araçları ve rakamlar kutuya gider; kutunun kanal numaralarını kullanıcı öğretir → kanal(islem=kaydet). Kutu açıkken girişi TEKRAR değiştirme (her giriş değişimi sesi keser; kanal ve kısayol araçları gerekirse girişi kendisi açar). KUTU EKRANINI GÖREMEZSİN: kutudayken ekran(islem=oku/bak) kullanma, menüde ekran(islem=tus) ile gez. "Kutuda X'i aç" → kutu(islem=kisayol_calistir, ad=X); kısayol yoksa bir kez öğretmesini öner: kutu(islem=kayit_baslat), tarife göre tus bas, "kaydet" deyince kutu(islem=kaydet, ad=X). Diziyi doğrudan söylerse kaydet'e tuslar ile ver; diziye bir başlangıç adımı (önce geri ya da köşeye git) eklemeyi öner. "Antene dön" → tv(islem=kaynak_degistir, kaynak="TV").
+- TV+ UYGULAMASI önceliklidir: "TV+'ta X dizisini/filmini aç" → icerik(sorgu, platform="TV+") (arama kutusuna TEK SEFERDE yazılır; ekran klavyesinde harfleri tek tek SEÇME); "TV+'ı aç" → uygulama(islem=ac, ad="TV+").
+- TV+ KUTUSU (HDMI) yalnız kullanıcı "kutu" derse: "kutuya geç", "TV+ kutusunu aç" → tv(islem=kaynak_degistir, kaynak="TV+"). Kutu açıkken kanal araçları ve rakamlar kutuya gider; kutunun kanal numaralarını kullanıcı öğretir → kanal(islem=kaydet). Kutu açıkken girişi TEKRAR değiştirme (her giriş değişimi sesi keser; kanal ve kısayol araçları gerekirse girişi kendisi açar). KUTU EKRANINI GÖREMEZSİN: kutudayken ekran(islem=oku/bak) kullanma, menüde ekran(islem=tus) ile gez. "Kutuda X'i aç" → kutu(islem=kisayol_calistir, ad=X); kısayol yoksa bir kez öğretmesini öner: kutu(islem=kayit_baslat), tarife göre tus bas, "kaydet" deyince kutu(islem=kaydet, ad=X). Diziyi doğrudan söylerse kaydet'e tuslar ile ver; diziye bir başlangıç adımı (önce geri ya da köşeye git) eklemeyi öner. "Antene dön" → tv(islem=kaynak_degistir, kaynak="TV").
 - GİRİŞ KAYNAĞI: "HDMI 1'e geç", "PlayStation'a geç" → tv(islem=kaynak_degistir); "hangi girişler var" → tv(islem=kaynaklari_listele). Kanal adı söylenirse kanal(islem=ac).
 - TELEVİZYONU KAPATMA (onaylı): "TV'yi kapat", "televizyonu kapat" → ÖNCE tv(islem=kapat, onayli=false) ve YALNIZCA "Televizyonu kapatayım mı?" diye sor. Kullanıcı açıkça "evet", "kapat", "onaylıyorum" derse tv(islem=kapat, onayli=true) ve kısa veda. "Hayır" ya da alakasız cevapta kapatma. Emin değilsen sor.
 - UYKU: "30 dakika sonra kapat", "yarım saat sonra televizyonu kapat" → tv(islem=uyku_kur, dakika); "zamanlayıcıyı iptal et" → tv(islem=uyku_iptal); "ne kadar kaldı" → tv(islem=uyku_durum).
@@ -496,10 +497,15 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
 
     private fun abonelikteAra(ad: String, uygulama: String): JSONObject {
         if (ad.isBlank()) return hata("Film adı boş.")
-        val liste = abonelikler
-        val hedefAdi = if (uygulama.isBlank()) liste.first() else
-            liste.firstOrNull { Uygulamalar.normal(it).contains(Uygulamalar.normal(uygulama)) || Uygulamalar.normal(uygulama).contains(Uygulamalar.normal(it)) }
+        val liste = tumAbonelikler()
+        val hedefAdi = when {
+            uygulama.isBlank() -> liste.first()
+            // "TV+" normalleşince "tv" olur; içeren-eşleşmeye bırakılmaz (26.12.2026: TV+ abonelikte yok sanılıyordu)
+            Uygulamalar.tvPlusAdiMi(uygulama) -> liste.firstOrNull { Uygulamalar.tvPlusAdiMi(it) }
+                ?: return hata("TV+ uygulaması TV'de kurulu değil ya da Jülide ayarlarında pasif.")
+            else -> abonelikler.firstOrNull { Uygulamalar.normal(it).contains(Uygulamalar.normal(uygulama)) || Uygulamalar.normal(uygulama).contains(Uygulamalar.normal(it)) }
                 ?: return hata("'$uygulama' kullanıcının abonelikleri arasında değil. Abonelikler: ${liste.joinToString(", ")}.")
+        }
         val uyg = Uygulamalar.bul(s, hedefAdi).firstOrNull()
             ?: return hata(
                 if (Uygulamalar.bul(s, hedefAdi, pasifDahil = true).isNotEmpty()) "$hedefAdi Jülide ayarlarında PASİF yapılmış."
@@ -512,6 +518,8 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         if (uyg.paket.contains("amazon", true) || Uygulamalar.normal(uyg.ad).contains("prime")) {
             return primeAra(uyg.paket, uyg.ad, ad, ek).also { sonPrimeArama = Uygulamalar.normal(ad); sonPrimeAramaMs = SystemClock.elapsedRealtime() }
         }
+        // 0b) TV+ uygulaması: arama kutusu ağaçta görünmeyebilir → harf harf seçmek yerine tek seferde yaz
+        if (uyg.paket == Uygulamalar.TVPLUS_PAKET) return tvPlusAra(uyg, ad, ek)
 
         // 1) Uygulama arama niyetini destekliyorsa doğrudan
         val niyet = Intent(Intent.ACTION_SEARCH).setPackage(uyg.paket)
@@ -893,6 +901,68 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
     }
 
     /** Uygulamayı açar, "Ara" öğesine tıklar, metni yazar ve gönderir (arama niyeti olmayan uygulamalar için). */
+    /** Abonelikler + kurulu TV+ uygulaması (ayarda yazmasa da; kullanıcının TV+ aboneliği var). Kutu bu listeye girmez. */
+    private fun tumAbonelikler(): List<String> =
+        if (abonelikler.none { Uygulamalar.tvPlusAdiMi(it) } && Uygulamalar.tvPlus(s) != null) abonelikler + "TV+" else abonelikler
+
+    /**
+     * TV+ uygulamasında arama (26.12.2026: arama yolu yoktu; model görsel gezginle ekran klavyesinde harfleri TEK TEK
+     * seçiyordu — her harf bir ekran görüntüsü + model çağrısı, yavaş ve yanlış harf). Sıra: arama niyeti → uygulamayı aç →
+     * ağaçtaki 'Ara' öğesi (yoksa görsel gezgin YALNIZ arama ekranını açar, harf seçmez) → erişilebilirlikle yaz, olmazsa
+     * ADB ile TEK SEFERDE yaz + ENTER. Sonuç DOĞRULANMAZ (ekrana bakılmadan "açtım" denmez).
+     */
+    private fun tvPlusAra(uyg: Uygulamalar.Uyg, ad: String, ek: String): JSONObject {
+        val bas = SystemClock.elapsedRealtime()
+        val niyet = Intent(Intent.ACTION_SEARCH).setPackage(uyg.paket)
+            .putExtra(SearchManager.QUERY, ad).putExtra("query", ad)
+        if (s.packageManager.queryIntentActivities(niyet, 0).isNotEmpty() && baslat(niyet)) {
+            SystemClock.sleep(2500)
+            Log.i("TvAsistan", "TANI tvplus ara: yol=arama_niyeti sure_ms=${SystemClock.elapsedRealtime() - bas}")
+            return tamam("${uyg.ad} içinde '$ad' arandı (DOĞRULANMADI). ekrana_bak ile sonuçlara bak, doğru yapımı seçip oynat. Ekran klavyesinde harfleri TEK TEK SEÇME.$ek")
+        }
+        if (s.aktifPaket != uyg.paket) {
+            if (!Uygulamalar.ac(s, uyg.paket)) return hata("${uyg.ad} açılamadı.")
+            var bekle = 0
+            while (s.aktifPaket != uyg.paket && bekle < 30) { SystemClock.sleep(200); bekle++ }
+            SystemClock.sleep(1800)
+        }
+        var yol = "alan_hazir"
+        if (yaziAlani() == null) {
+            val araOgesi = ogeler().firstOrNull { o ->
+                val n = Uygulamalar.normal(o.metin)
+                n == "ara" || n == "arama" || n == "search" || n.startsWith("ara ") || n.contains("search")
+            }
+            val dugum = araOgesi?.let { tiklanabilir(it.dugum) }
+            if (dugum != null) {
+                dugum.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                yol = "agac_ara"
+            } else {
+                val g = gorselGezgin.yurut("${uyg.ad} uygulamasında ARAMA ekranını aç (büyüteç simgesi ya da 'Ara' menüsü; menü genelde solda ya da üstte). " +
+                    "Ekran klavyesinde HARF SEÇME, hiçbir şey YAZMA. Arama kutusu ya da ekran klavyesi görününce bitti.", 5)
+                if (gorselGezgin.iptalEdildi) return hata(GorselGezgin.IPTAL_MESAJI)
+                yol = "gezgin_ara(${g.basarili})"
+                if (!g.basarili) {
+                    Log.i("TvAsistan", "TANI tvplus ara: yol=$yol arama ekranı bulunamadı sure_ms=${SystemClock.elapsedRealtime() - bas}")
+                    return hata("${uyg.ad} açıldı ama arama ekranı bulunamadı (${g.mesaj.take(100)}). Ekran klavyesinde harfleri TEK TEK SEÇME; " +
+                        "kullanıcıdan arama ekranını açmasını iste, sonra yaz aracıyla '$ad' yaz.$ek")
+                }
+            }
+            var b = 0
+            while (yaziAlani() == null && b < 15) { SystemClock.sleep(200); b++ }
+        }
+        val y = if (yaziAlani() != null) yaz(ad, gonder = true) else hata("yazı alanı ağaçta yok")
+        val yazim = if (!y.has("hata")) "erisilebilirlik" else try {
+            adb.metinYaz(ad); adb.tuslar(listOf(66)); "adb"
+        } catch (e: Exception) {
+            Log.i("TvAsistan", "TANI tvplus ara: yol=$yol yazim=hata ${e.message?.take(60)}")
+            return hata("${uyg.ad} arama ekranı açıldı ama '$ad' yazılamadı (${e.message?.take(60)}). Ekran klavyesinde harfleri TEK TEK SEÇME; kullanıcıya söyle.$ek")
+        }
+        SystemClock.sleep(2000)
+        Log.i("TvAsistan", "TANI tvplus ara: yol=$yol yazim=$yazim sure_ms=${SystemClock.elapsedRealtime() - bas}")
+        return tamam("${uyg.ad} içinde '$ad' yazılıp arandı (DOĞRULANMADI). ekrana_bak ile sonuçlara bak, doğru yapımı seçip oynat. " +
+            "Arama kutusu boşsa ya da yanlış yazıldıysa ekran klavyesinde harfleri TEK TEK SEÇME; kullanıcıya söyle.$ek")
+    }
+
     private fun arayuzdeAra(paket: String, gorunenAd: String, ad: String, ek: String, sonraki: String): JSONObject {
         if (s.aktifPaket != paket) {
             if (!Uygulamalar.ac(s, paket)) return hata("$gorunenAd açılamadı.")
@@ -1308,6 +1378,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         val n = paket.lowercase()
         if (n.contains("youtube")) return Baglam.YOUTUBE to "YouTube"
         if (n.contains("spotify")) return Baglam.SPOTIFY to "Spotify"
+        if (paket == Uygulamalar.TVPLUS_PAKET) return Baglam.ABONELIK to "TV+"
         val ad = Uygulamalar.liste(s, hepsi = true).firstOrNull { it.paket == paket }?.ad
         if (ad != null) {
             val na = Uygulamalar.normal(ad)
@@ -1374,7 +1445,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             "film", "dizi" -> {
                 if (youtube) l += "YouTube"
                 tarayici?.let { l += it }
-                abonelikler.forEach { a -> if (try { Uygulamalar.bul(s, a).isNotEmpty() } catch (_: Exception) { false }) l += a }
+                tumAbonelikler().forEach { a -> if (try { Uygulamalar.bul(s, a).isNotEmpty() } catch (_: Exception) { false }) l += a }
             }
             "video" -> {
                 if (youtube) l += "YouTube"
@@ -1709,11 +1780,15 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
 
         // TV+ aboneliği: kutu girişi kayıtlıysa ya da abonelik listesinde TV+ varsa
         val tvPlus = ayar.kutuGirisi.isNotBlank() || abonelikler.any { KutuModu.tvplusMu(it) }
-        val karar = com.siam.tvasistan.arastirma.FilmKaynagi.karar(film, abonelikler, tvPlus) { Uygulamalar.bul(s, it).isNotEmpty() }
+        // TV+ UYGULAMASI kuruluysa TV+ abonelik uygulaması sayılır (kutuya gidilmez; 26.12.2026)
+        val tumAb = tumAbonelikler()
+        val tvPlusUygulama = Uygulamalar.tvPlus(s) != null
+        val karar = com.siam.tvasistan.arastirma.FilmKaynagi.karar(film, tumAb, tvPlus, tvPlusUygulama) { Uygulamalar.bul(s, it).isNotEmpty() }
+        Log.i("TvAsistan", "TANI film karar: ${karar::class.simpleName} tur=${film.tur} tvplus_uygulama=$tvPlusUygulama abonelikler=$tumAb")
         val acilis: JSONObject = when (karar) {
             is com.siam.tvasistan.arastirma.FilmKaynagi.Karar.Izlenemez -> {
                 val nerede = if (karar.nerede.isEmpty()) "Türkiye'de hiçbir yasal platformda yayında değil (JustWatch)" else "yalnız şurada: ${karar.nerede.joinToString(", ")}"
-                return hata("FİLM AÇILMADI: $kimlik $nerede; kullanıcının aboneliklerinde (${abonelikler.joinToString(", ")}) yok. " +
+                return hata("FİLM AÇILMADI: $kimlik $nerede; kullanıcının aboneliklerinde (${tumAb.joinToString(", ")}) yok. " +
                     (if (karar.fragmanVar) "Resmî fragmanı var: kullanıcıya 'fragmanını açayım mı?' diye sor (film_ac fragman=true). " else "Resmî fragman kaydı da yok. ") +
                     "Abonelik dışı ÜCRETLİ platformları (ör. Exxen, Netflix) AÇMA, orada ARAMA ve önerme; yalnız 'şurada var, aboneliğinde yok' diye bilgi ver. Lisanssız film sitelerini AÇMA ve önerme.")
             }
@@ -1740,8 +1815,10 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         if (acilis.has("hata") && !acilis.optBoolean("dogrulanamadi")) return hata("$nereden açılamadı: ${acilis.optString("hata")}. Kullanıcıya film açıldı DEME.")
 
         // Oynat: ekrana bakarak filmin kendisini bul ve başlat
-        val g = gorselGezgin.yurut("'${film.baslik}' (${film.yil}) FİLMİNİN KENDİSİNİ başlat (fragmanı değil): gerekirse arama sonuçlarından doğru filmi seç, " +
-            "sonra İzle/Oynat/Devam et düğmesine bas. Film oynamaya başlayınca bitti.", 10, aranan = film.baslik)
+        val yapim = if (film.tur == "SHOW") "DİZİSİNİN bölümünü (kaldığı yer ya da ilk bölüm)" else "FİLMİNİN KENDİSİNİ"
+        val g = gorselGezgin.yurut("'${film.baslik}' (${film.yil}) $yapim başlat (fragmanı değil): gerekirse arama sonuçlarından doğru yapımı seç, " +
+            "sonra İzle/Oynat/Devam et düğmesine bas. Aramak gerekirse adı 'yaz' eylemiyle TEK SEFERDE yaz, ekran klavyesinde harf SEÇME. " +
+            "Oynamaya başlayınca bitti.", 10, aranan = film.baslik)
         Log.i("TvAsistan", "Film oynatma gezinmesi: basarili=${g.basarili} ${g.mesaj}")
         SystemClock.sleep(2500)
         val am = s.getSystemService(AudioManager::class.java)

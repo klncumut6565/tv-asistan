@@ -151,10 +151,22 @@ object Uygulamalar {
 
     private val TARAYICI_KELIMELERI = setOf("tarayici", "internet", "browser", "web", "chrome")
 
+    /** TV'deki Turkcell TV+ UYGULAMASI (HDMI'deki TV+ kutusu değil). 26.12.2026: kullanıcı kutu yerine uygulamayı kullanıyor. */
+    const val TVPLUS_PAKET = "com.turkcell.ott"
+    private val TVPLUS_AD = Regex("^\\s*(turkcell\\s*)?tv\\s*(\\+|plus|pılus|pilus|artı|arti)\\s*$", RegexOption.IGNORE_CASE)
+
+    /** Ad yalnız TV+'ı mı anlatıyor ("TV+", "TV Plus", "Turkcell TV+")? "TV+ kutusu" HAYIR (kutu ayrı). Normalleştirmeden ÖNCE: "TV+" → "tv". */
+    fun tvPlusAdiMi(ad: String): Boolean = TVPLUS_AD.matches(ad)
+
+    /** Kurulu (ve aktif) TV+ uygulaması; yoksa null. */
+    fun tvPlus(ctx: Context, pasifDahil: Boolean = false): Uyg? = liste(ctx, pasifDahil).firstOrNull { it.paket == TVPLUS_PAKET }
+
     /** İsme göre en iyi eşleşmeler (en iyisi başta). */
     fun bul(ctx: Context, ad: String, pasifDahil: Boolean = false): List<Uyg> {
         val h = normal(ad)
         if (h.isEmpty()) return emptyList()
+        // "TV+" normalleşince "tv" olur ve adında TV geçen her uygulamaya uyar: TV+ uygulamasını paketinden bul
+        if (tvPlusAdiMi(ad)) tvPlus(ctx, pasifDahil)?.let { return listOf(it) }
         val hepsi = liste(ctx, pasifDahil)
         if (h in TARAYICI_KELIMELERI) {
             val t = tarayicilar(ctx).filter { tr -> hepsi.any { it.paket == tr.paket } }

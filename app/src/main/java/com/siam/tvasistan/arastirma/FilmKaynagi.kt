@@ -119,14 +119,15 @@ object FilmKaynagi {
     /**
      * Öncelik: abonelikteki UYGULAMA (açıp ekranda doğrulanabilir) → ücretsiz/reklamlı yasal yayın → TV+ kutusu
      * ([tvPlus] = kullanıcının TV+ aboneliği var) → izlenemez (yalnız bilgi). Abonelik DIŞI ücretli platformlar asla açılmaz.
+     * [tvPlusUygulama]: TV'de TV+ UYGULAMASI kurulu; o zaman abonelik listesindeki "TV+" uygulama olarak açılır (kutuya gidilmez).
      */
-    fun karar(f: Film, abonelikler: List<String>, tvPlus: Boolean = false, kurulu: (String) -> Boolean = { true }): Karar {
+    fun karar(f: Film, abonelikler: List<String>, tvPlus: Boolean = false, tvPlusUygulama: Boolean = false, kurulu: (String) -> Boolean = { true }): Karar {
         val izle = f.teklifler.filter { it.tur in IZLE_TURLERI }
         // 1) Kullanıcının abonelikleri (ayardaki sırayla)
         for (ab in abonelikler) {
             val anahtar = ABONELIK_TEKNIK.keys.firstOrNull { normal(ab).replace(" ", "").contains(it.replace("+", "")) || normal(ab).contains(it) } ?: continue
             val teknik = ABONELIK_TEKNIK.getValue(anahtar)
-            if (teknik == TVPLUS_TEKNIK) continue   // TV+ bir uygulama değil, kutu: aşağıda ayrıca
+            if (teknik == TVPLUS_TEKNIK && !tvPlusUygulama) continue   // TV+ uygulaması yoksa kutu: aşağıda ayrıca
             val t = izle.firstOrNull { it.teknik in teknik && it.tur == "FLATRATE" } ?: continue
             if (kurulu(ab)) return Karar.Abonelik(f, t, ab)
         }

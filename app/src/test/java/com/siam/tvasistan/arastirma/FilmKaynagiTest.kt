@@ -61,6 +61,26 @@ class FilmKaynagiTest {
         assertTrue(FilmKaynagi.karar(f, abonelikler, tvPlus = false) { false } is Karar.Izlenemez)
     }
 
+    private val cirak = """{"data":{"popularTitles":{"edges":[{"node":{"objectType":"SHOW","content":{"title":"Çırak","originalTitle":"Çırak","originalReleaseYear":2024,"runtime":45,"clips":[]},
+      "offers":[{"monetizationType":"FLATRATE","standardWebURL":"https://tvplus.com.tr/dizi-izle/cirak--1","package":{"clearName":"TV+","technicalName":"turkcelltvplus"}}]}}]}}}"""
+
+    /** 26.12.2026 hatası: TV+ uygulaması kurulu, dizi TV+'ta; karar kutuya ya da "aboneliğinde yok"a gidiyordu. */
+    @Test fun tvPlusUygulamasiVarsaDiziTvPlusUygulamasindaAcilir() {
+        val f = FilmKaynagi.eslesen(FilmKaynagi.ayristir(cirak), "Çırak")!!
+        assertEquals("SHOW", f.tur)
+        val k = FilmKaynagi.karar(f, abonelikler + "TV+", tvPlus = true, tvPlusUygulama = true) as Karar.Abonelik
+        assertEquals("TV+", k.uygulama)
+        // Uygulama yoksa eskisi gibi kutu (kutu kuruluysa) ya da bilgi
+        assertTrue(FilmKaynagi.karar(f, abonelikler + "TV+", tvPlus = true) is Karar.TvPlus)
+        assertTrue(FilmKaynagi.karar(f, abonelikler) is Karar.Izlenemez)
+    }
+
+    @Test fun tvPlusUygulamasiPrimeOnceliginiBozmaz() {
+        val f = FilmKaynagi.eslesen(FilmKaynagi.ayristir(eskiya), "Eşkıya")!!
+        val k = FilmKaynagi.karar(f, abonelikler + "TV+", tvPlus = true, tvPlusUygulama = true) as Karar.Abonelik
+        assertEquals("Prime Video", k.uygulama)
+    }
+
     @Test fun abonelikDisiUcretliPlatformAcilmaz() {
         // Exxen/Netflix gibi abonelik dışı ücretli platform hiçbir zaman açılacak karar olmaz
         val f = FilmKaynagi.eslesen(FilmKaynagi.ayristir(kuruOtlar), "Kuru Otlar Üstüne")!!
