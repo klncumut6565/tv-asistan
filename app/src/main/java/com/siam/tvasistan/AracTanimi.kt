@@ -48,9 +48,9 @@ object AracTanimi {
         .put(fn("gorev", "GENEL GÖREV: bir uygulamada birkaç adım gereken iş (profil seçimi, menüde bir yere girme, ekrandaki bir öğeyi bulup açma). Uygulamayı açar, ekran görüntüsünü yapay zekaya göstererek adım adım ilerler ve sonucu ekranda doğrular. Film/dizi/video AÇMAK için BUNU DEĞİL icerik(sorgu, platform) kullan; yalnız icerik başarısız olduysa (ödeme, giriş, profil sorusu, kullanıcı durdurması dışında) bir kez bununla dene. Abonelik dışı ücretli platformda KULLANMA. Satın al/kirala/abone ol/ödeme/kaldır düğmelerine basmaz. 'profil seçimi gerekiyor' dönerse kullanıcıya sor, hafiza(youtube_profili ya da prime_profili) ile kaydet, tekrar çağır. Sonuç 'basarili' değilse açtım deme.",
             listOf(P("hedef", "STRING", "Ulaşılacak sonuç, tek cümle (ör. 'İzleme listesini aç', 'Ayarlar'da Wi-Fi'ye gir')"),
                 P("uygulama", "STRING", "Açılacak uygulama (ör. 'Ayarlar'); uygulama zaten açıksa boş")), listOf("hedef")))
-        .put(fn("ekran", "Ekranla doğrudan işlem. oku: ekrandaki yazılar/düğmeler ve açık uygulama (önce bunu kullan); bak: ekranın görüntüsünü sana gösterir (yalnız oku yetmezse, kota harcar); tikla: yazısı verilen öğeye tıklar; yaz: yazı alanına yazar; tus: kumanda tuşu (yön tuşunda odak bilgisi döner); kaydir: sayfayı kaydırır; numaralari_goster: tıklanabilir öğelere numara koyar (kullanıcı bir yeri işaret ederse ya da tikla bulamazsa); numaraya_tikla.",
+        .put(fn("ekran", "Ekranla doğrudan işlem. oku: ekrandaki yazılar/düğmeler ve açık uygulama (önce bunu kullan); bak: ekranın görüntüsünü sana gösterir (yalnız oku yetmezse, kota harcar); tikla: yazısı verilen öğeye tıklar; yaz: yazı alanına yazar; arama_temizle: arama kutusundaki yazıyı siler ('arama kutusunu temizle', 'yazıyı sil'; TV+ klavyesinde de çalışır, başka hiçbir silme düğmesine basmaz); tus: kumanda tuşu (yön tuşunda odak bilgisi döner); kaydir: sayfayı kaydırır; numaralari_goster: tıklanabilir öğelere numara koyar (kullanıcı bir yeri işaret ederse ya da tikla bulamazsa); numaraya_tikla.",
             listOf(
-                P("islem", "STRING", "Ne yapılacak", listOf("oku", "bak", "tikla", "yaz", "tus", "kaydir", "numaralari_goster", "numaraya_tikla")),
+                P("islem", "STRING", "Ne yapılacak", listOf("oku", "bak", "tikla", "yaz", "arama_temizle", "tus", "kaydir", "numaralari_goster", "numaraya_tikla")),
                 P("metin", "STRING", "tikla: öğenin ekrandaki yazısı; yaz: yazılacak metin"),
                 P("onayli", "BOOLEAN", "tikla/numaraya_tikla: hassas öğe (satın alma, silme, kurulum, izin) için kullanıcı SESLİ 'evet' dedikten sonra true"),
                 P("gonder", "BOOLEAN", "yaz: true ise yazdıktan sonra Enter"),
@@ -229,6 +229,7 @@ object AracTanimi {
                 P("metin", "STRING", "Öğenin ekrandaki yazısı"),
                 P("onayli", "BOOLEAN", "Satın alma/silme/kurulum/izin gibi hassas öğeler için: kullanıcı SESLİ olarak 'evet' dedikten sonra true")
             ), listOf("metin")))
+        .put(fn("arama_temizle", "Arama kutusundaki yazıyı siler: Android yazı alanında metni boşaltır, TV+ klavyesinde yalnız çöp tuşuna basar (OCR ile doğrular). Başka hiçbir silme düğmesine basmaz.", emptyList()))
         .put(fn("yaz", "Odaktaki veya ekrandaki ilk yazı alanına metin yazar.",
             listOf(
                 P("metin", "STRING", "Yazılacak metin"),

@@ -30,7 +30,7 @@ object AracYonlendirici {
     /** Üst araç + islem → iç araç ve sabit argümanlar. Değerler yalnız TEST ve belge içindir; çeviri [cevir]'dedir. */
     val ISLEMLER: Map<String, List<String>> = mapOf(
         "uygulama" to listOf("ac", "kapat", "listele"),
-        "ekran" to listOf("oku", "bak", "tikla", "yaz", "tus", "kaydir", "numaralari_goster", "numaraya_tikla"),
+        "ekran" to listOf("oku", "bak", "tikla", "yaz", "arama_temizle", "tus", "kaydir", "numaralari_goster", "numaraya_tikla"),
         "tarayici" to listOf("google_ara", "adres_ac", "sonuclari_listele", "sonucu_ac", "sonraki_sonuc", "onceki_sonuc",
             "secili_sonucu_ac", "sayfada_oynat", "video_oynat", "tam_ekran", "buyut", "kucult"),
         "kanal" to listOf("ac", "sonraki", "onceki", "kaydet", "sil", "listeyi_goster", "listeyi_gizle", "tv_listesi", "canli_tv"),
@@ -82,6 +82,7 @@ object AracYonlendirici {
                 "bak" -> c("ekrana_bak", al(a, "ne_ariyorum"))
                 "tikla" -> c("tikla", al(a, "metin", "onayli"))
                 "yaz" -> c("yaz", al(a, "metin", "gonder"))
+                "arama_temizle" -> c("arama_temizle")
                 "tus" -> c("tus", al(a, "tus", "tekrar"))
                 "kaydir" -> c("kaydir", al(a, "yon", "miktar"))
                 "numaralari_goster" -> c("numaralari_goster")

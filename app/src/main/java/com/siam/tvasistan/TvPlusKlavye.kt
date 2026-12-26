@@ -39,10 +39,13 @@ object TvPlusKlavye {
         return l
     }
 
-    /** Kutudaki OCR yazısı boş mu? ("Aa" uygulamanın ipucu yazısıdır.) */
+    /**
+     * Kutudaki OCR yazısı boş mu? Uygulamanın İPUCU yazısı ("Film, dizi, program, oyuncu ara"; kısmi okunursa "Aa")
+     * yazılmış metin DEĞİLDİR (26.12.2026 TV fotoğrafı: ipucu yazılmış sanılıyordu).
+     */
     fun kutuBosMu(okunan: String): Boolean {
         val n = Uygulamalar.normal(okunan).replace(" ", "")
-        return n.isEmpty() || n == "aa"
+        return n.isEmpty() || n == "aa" || n.contains("oyuncuara") || n.startsWith("filmdizi") || n.contains("programoyuncu")
     }
 
     /** Kutuda okunan yazı istenen kelimeyi içeriyor mu (OCR ç/c, ı/i karışıklığına dayanıklı). */
@@ -54,4 +57,25 @@ object TvPlusKlavye {
 
     /** Sarı odak kutusunun merkezi (ekran oranı 0..1) 'a' tuşunun yeri mi (ızgaranın sol üstü)? */
     fun odakAdaMi(x: Double, y: Double): Boolean = x in 0.12..0.23 && y in 0.14..0.25
+
+    /**
+     * Odağı 'a'ya götürmek için sıradaki tuş: "hazir" ('a'da), "yukari" (alt satırlarda), "sol" (ilk satırda sağda),
+     * null (odak 'a'nın solunda/üstünde: kenar menü ya da arama kutusu — körlemesine basılmaz).
+     * Yukarı yalnız ilk satırın ALTINDAYKEN, sol yalnız 'a'nın SAĞINDAYKEN: ızgaradan dışarı çıkılmaz.
+     */
+    fun odakYonu(x: Double, y: Double, genislik: Double = 0.0): String? = when {
+        // Sarı çerçeve geniş ve ızgaranın üstündeyse odak ARAMA KUTUSUNDA: aşağı ile ızgaraya inilir (sol kenar menüye kaçırır)
+        genislik > 0.15 && y < 0.14 -> "asagi"
+        genislik > 0.15 -> null
+        odakAdaMi(x, y) -> "hazir"
+        y > 0.25 -> "yukari"
+        y >= 0.14 && x > 0.23 -> "sol"
+        else -> null
+    }
+
+    /**
+     * ARAMA KUTUSUNU TEMİZLE (çöp tuşu): 'a'dan 6 aşağı alt satırın ilk tuşuna (boşluk), 1 sağ çöp kutusuna, tamam.
+     * Yalnız bu sabit yol: ekrandaki başka hiçbir "sil" düğmesine erişmez (genel "sil" yasağı korunur).
+     */
+    val TEMIZLE_YOLU: List<String> = List(IZGARA.size) { "asagi" } + listOf("sag", "tamam")
 }

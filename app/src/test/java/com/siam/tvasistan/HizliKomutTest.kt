@@ -24,6 +24,14 @@ class HizliKomutTest {
         assertEquals("kanal_ac kanal=7", k("7. kanalı aç"))
     }
 
+    /** 26.12.2026: arama kutusunu temizleme hızlı yolu; genel "sil" isteği (ör. kanal kaydı) buraya düşmez. */
+    @Test fun aramaKutusunuTemizle() {
+        for (m in listOf("Arama kutusunu temizle", "aramayı temizle", "Jülide yazıyı sil", "arama çubuğunu temizle", "kutuyu boşalt"))
+            assertEquals(m, "arama_temizle ", k(m))
+        assertEquals(null, k("uygulamayı sil"))
+        assertEquals(null, k("profili sil"))
+    }
+
     @Test fun hdmi() {
         assertEquals("kaynak_degistir kaynak=HDMI 1", k("HDMI 1'e geç"))
         assertEquals("kaynak_degistir kaynak=HDMI 2", k("HDMI ikiye geç"))

@@ -37,6 +37,9 @@ class TvPlusKlavyeTest {
 
     @Test fun kutuDogrulama() {
         assertTrue(TvPlusKlavye.kutuBosMu("Aa")); assertTrue(TvPlusKlavye.kutuBosMu(""))
+        assertTrue(TvPlusKlavye.kutuBosMu("Film, dizi, program, oyuncu ara"))   // ipucu yazısı (TV fotoğrafı)
+        assertTrue(TvPlusKlavye.kutuBosMu("Q Film, dizi, program, oyuncu ara"))
+        assertTrue(TvPlusKlavye.kutuBosMu("Film, dizi, progra"))
         assertFalse(TvPlusKlavye.kutuBosMu("çırak"))
         assertTrue(TvPlusKlavye.dogruYazildiMi("Q cirak", "çırak"))      // OCR ç/ı yerine c/i okuyabilir
         assertFalse(TvPlusKlavye.dogruYazildiMi("çıra", "çırak"))
@@ -49,5 +52,20 @@ class TvPlusKlavyeTest {
         assertFalse(TvPlusKlavye.odakAdaMi(0.19, 0.55))   // alt satırlar
         assertFalse(TvPlusKlavye.odakAdaMi(0.245, 0.20))  // 'b' (fotoğrafta 'a'nın sağı)
         assertFalse(TvPlusKlavye.odakAdaMi(0.19, 0.27))   // 'g' (alt satır)
+    }
+
+    @Test fun odagiAyaGetirmeYonleri() {
+        assertEquals("hazir", TvPlusKlavye.odakYonu(0.19, 0.20))
+        assertEquals("yukari", TvPlusKlavye.odakYonu(0.45, 0.55))   // alt satırdaki bir harf → önce yukarı
+        assertEquals("sol", TvPlusKlavye.odakYonu(0.45, 0.20))      // ilk satırda sağda → sola
+        assertEquals(null, TvPlusKlavye.odakYonu(0.05, 0.20))       // kenar menü: körlemesine basılmaz
+        assertEquals(null, TvPlusKlavye.odakYonu(0.30, 0.08))       // arama kutusu (ızgaranın üstü)
+        assertEquals("asagi", TvPlusKlavye.odakYonu(0.30, 0.10, 0.28))  // sarı çerçeveli arama kutusu → aşağı (sol değil)
+        assertEquals(null, TvPlusKlavye.odakYonu(0.30, 0.40, 0.28))     // geniş sarı başka yerde: körlemesine basılmaz
+    }
+
+    /** Temizleme yalnız sabit çöp tuşu yolu: 6 aşağı, 1 sağ, tamam (başka silme düğmesine gidemez). */
+    @Test fun temizlemeYolu() {
+        assertEquals(List(6) { "asagi" } + listOf("sag", "tamam"), TvPlusKlavye.TEMIZLE_YOLU)
     }
 }

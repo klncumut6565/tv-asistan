@@ -166,7 +166,11 @@ object HizliKomut {
         return if (k.arac == "medya" && n != ham) null else k
     }
 
+    /** "Arama kutusunu temizle", "aramayı temizle", "yazıyı sil" → yalnız arama kutusu temizlenir (başka silme yok). */
+    private val ARAMA_TEMIZLE = Regex("^(arama kutusunu|arama kutusundaki yaziyi|arama cubugunu|aramayi|yaziyi|kutuyu|arama yazisini) (temizle|sil|bosalt)$")
+
     private fun kalip(n: String): Komut? {
+        if (ARAMA_TEMIZLE.matches(n)) return Komut("arama_temizle", JSONObject())
         if (KANAL_LISTESI.matches(n)) return Komut("kanal_listesi", JSONObject().put("islem", "goster"))
         if (MAC_SONUCLARI.matches(n)) return Komut("url_ac", JSONObject().put("url", CANLI_SKOR_ADRESI))
 

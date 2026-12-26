@@ -225,6 +225,7 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             "ekrana_bak" -> ekranaBak(a.optString("ne_ariyorum"))
             "tikla" -> tikla(a.optString("metin"), a.optBoolean("onayli", false))
             "yaz" -> yaz(a.optString("metin"), a.optBoolean("gonder", false))
+            "arama_temizle" -> aramaTemizle()
             "tus" -> tus(a.optString("tus"), a.optInt("tekrar", 1))
             "kaydir" -> kaydir(a.optString("yon"), a.optInt("miktar", 1))
             "arama_sonucu" -> aramaSonucu(a)
@@ -973,6 +974,75 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             ". ekrana_bak ile sonuçlara bak, doğru yapımı seçip oynat. Ekran klavyesinde harfleri TEK TEK SEÇME.$ek")
     }
 
+    private val TVPLUS_TUS = mapOf("yukari" to 19, "asagi" to 20, "sol" to 21, "sag" to 22, "tamam" to 23)
+
+    /** Tuşları TEK TEK ~120 ms arayla gönderir (toplu gönderimde basış kaçabilir). Kullanıcı durdurursa false. */
+    private fun tvPlusTuslar(yol: List<String>): Boolean {
+        for (t in yol) {
+            if (gorselGezgin.iptalEdildi) return false
+            adb.tuslar(listOf(TVPLUS_TUS.getValue(t))); SystemClock.sleep(120)
+        }
+        return true
+    }
+
+    private fun tvPlusKare(): android.graphics.Bitmap =
+        ekranGoruntusu.bitmap() ?: throw IllegalStateException(ekranGoruntusu.sonHata ?: "ekran görüntüsü alınamadı")
+
+    /**
+     * Odağı TV+ klavyesindeki 'a'ya getirir: her adımda sarı odağın yeri ölçülür; yalnız yukarı (alt satırlardan)
+     * ya da sol (ilk satırda) basılır, ızgaradan dışarı çıkılmaz. Odak görünmüyorsa bir kez SAĞ (kenar menüden ızgaraya).
+     */
+    private fun tvPlusOdakAya(): Boolean {
+        var sagDenendi = false
+        repeat(14) {
+            val b = tvPlusKare()
+            val o = try { sariOdak(b) } finally { b.recycle() }
+            val yon = o?.let { TvPlusKlavye.odakYonu(it.first, it.second, it.third) }
+            Log.i("TvAsistan", "TANI tvplus odak: ${o?.let { "%.2f,%.2f g=%.2f".format(it.first, it.second, it.third) } ?: "yok"} → ${yon ?: "bilinmiyor"}")
+            when {
+                yon == "hazir" -> return true
+                yon != null -> adb.tuslar(listOf(TVPLUS_TUS.getValue(yon)))
+                !sagDenendi -> { sagDenendi = true; adb.tuslar(listOf(22)) }
+                else -> return false
+            }
+            SystemClock.sleep(350)
+        }
+        return false
+    }
+
+    /**
+     * TV+ arama kutusunu ÇÖP tuşuyla temizler (odak 'a'da olmalı): sabit yol (6 aşağı, 1 sağ, tamam), OCR ile kutunun
+     * boşaldığı doğrulanır, odak yeniden 'a'ya getirilir. Ekrandaki başka "sil" düğmelerine erişmez.
+     */
+    private fun tvPlusKutuTemizle(): JSONObject {
+        if (!tvPlusTuslar(TvPlusKlavye.TEMIZLE_YOLU)) return hata(GorselGezgin.IPTAL_MESAJI)
+        SystemClock.sleep(700)
+        val b = tvPlusKare()
+        val kalan = try { tvPlusKutuYazisi(b) } finally { b.recycle() }
+        val bos = TvPlusKlavye.kutuBosMu(kalan)
+        Log.i("TvAsistan", "TANI tvplus temizle: kutu='${kalan.take(30)}' bos=$bos")
+        if (!tvPlusOdakAya()) return if (bos) hata("TV+ arama kutusu temizlendi ama odak 'a' harfine dönmedi; yazmadım.")
+            else hata("TV+ arama kutusu temizlenemedi (kutuda hâlâ '${kalan.take(30)}').")
+        return if (bos) tamam("TV+ arama kutusu temizlendi (DOĞRULANDI).") else hata("TV+ arama kutusu temizlenemedi (kutuda hâlâ '${kalan.take(30)}').")
+    }
+
+    /** "Arama kutusunu temizle": Android yazı alanında metni boşaltır (düğmeye basmaz); TV+'ta çöp tuşu yolu. */
+    private fun aramaTemizle(): JSONObject {
+        if (korumaliEkran()) return hata(KORUMA_MESAJI)
+        yaziAlani()?.let { alan ->
+            val b = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "") }
+            alan.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+            if (!alan.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b)) return hata("Yazı alanı temizlenemedi.")
+            alan.refresh()
+            val kalan = alan.text?.toString().orEmpty()
+            return if (kalan.isEmpty() || alan.isShowingHintText) tamam("Arama kutusu temizlendi.") else hata("Yazı alanı temizlenemedi (hâlâ '${kalan.take(30)}').")
+        }
+        if (s.aktifPaket == Uygulamalar.TVPLUS_PAKET) return try {
+            if (!tvPlusOdakAya()) hata("TV+ klavyesinde odak 'a' harfine getirilemedi; temizlemedim.") else tvPlusKutuTemizle()
+        } catch (e: Exception) { hata("TV+ arama kutusu temizlenemedi: ${e.message?.take(80)}.") }
+        return hata("Bu ekranda temizlenecek arama kutusu bulamadım.")
+    }
+
     /** TV+ arama kutusunun yazısı (yerel OCR; ekranın üst-sol bölgesi). Görüntü alınamazsa null. */
     private fun tvPlusKutuYazisi(b: android.graphics.Bitmap): String =
         yaziTanima.oku(b).filter { st ->
@@ -980,21 +1050,26 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             cy < 0.14 && cx in 0.12..0.55
         }.joinToString(" ") { it.metin }
 
-    /** Ekranın sol yarısındaki SARI odak kutusunun merkezi (oran); yoksa null. */
-    private fun sariOdak(b: android.graphics.Bitmap): Pair<Double, Double>? {
+    /**
+     * Klavye bölgesindeki SARI odak: (merkez x, merkez y, genişlik) ekran oranı; yoksa null. Yalnız sol %48 taranır:
+     * sağdaki afişlerin sarı "Yeni Dizi / Sadece TV+'ta" etiketleri karışmasın. Arama kutusu odaktaysa çerçevesi geniştir.
+     */
+    private fun sariOdak(b: android.graphics.Bitmap): Triple<Double, Double, Double>? {
         val g = b.width; val y = b.height
-        var n = 0; var sx = 0L; var sy = 0L
+        var n = 0; var sx = 0L; var sy = 0L; var x0 = g; var x1 = 0
         var yy = 0
-        while (yy < y * 6 / 10) {
+        while (yy < y * 3 / 4) {
             var xx = 0
-            while (xx < g * 6 / 10) {
+            while (xx < g * 48 / 100) {
                 val p = b.getPixel(xx, yy)
-                if (android.graphics.Color.red(p) > 200 && android.graphics.Color.green(p) > 180 && android.graphics.Color.blue(p) < 90) { n++; sx += xx; sy += yy }
+                if (android.graphics.Color.red(p) > 200 && android.graphics.Color.green(p) > 180 && android.graphics.Color.blue(p) < 90) {
+                    n++; sx += xx; sy += yy; if (xx < x0) x0 = xx; if (xx > x1) x1 = xx
+                }
                 xx += 4
             }
             yy += 4
         }
-        return if (n < 30) null else (sx.toDouble() / n / g) to (sy.toDouble() / n / y)
+        return if (n < 30) null else Triple(sx.toDouble() / n / g, sy.toDouble() / n / y, (x1 - x0).toDouble() / g)
     }
 
     /**
@@ -1004,29 +1079,19 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
     private fun tvPlusIzgarayaYaz(ad: String): JSONObject {
         val metin = TvPlusKlavye.yazilacak(ad)
         if (metin.isEmpty()) return hata("'$ad' TV+ klavyesindeki harflerle yazılamıyor.")
-        fun kare() = ekranGoruntusu.bitmap() ?: throw IllegalStateException(ekranGoruntusu.sonHata ?: "ekran görüntüsü alınamadı")
+        fun kare() = tvPlusKare()
         return try {
+            if (!tvPlusOdakAya()) return hata("TV+ klavyesinde odak 'a' harfine getirilemedi; tuş yolu hesaplanamadı, yazmadım.")
             var b = kare()
-            var odak: Pair<Double, Double>? = null
-            try {
-                val once = tvPlusKutuYazisi(b)
-                if (!TvPlusKlavye.kutuBosMu(once)) return hata("TV+ arama kutusunda zaten yazı var ('${once.take(30)}'); üstüne yazmadım.")
-                odak = sariOdak(b)
-            } finally { b.recycle() }
-            if (odak == null || !TvPlusKlavye.odakAdaMi(odak.first, odak.second)) {
-                adb.tuslar(listOf(22)); SystemClock.sleep(500)
-                b = kare()
-                try { odak = sariOdak(b) } finally { b.recycle() }
+            val once = try { tvPlusKutuYazisi(b) } finally { b.recycle() }
+            Log.i("TvAsistan", "TANI tvplus klavye: metin='$metin' kutu_once='${once.take(30)}'")
+            // Kutu doluysa önce yalnız çöp tuşuyla temizlenir (genel "sil" yasağının tek istisnası; 26.12.2026)
+            if (!TvPlusKlavye.kutuBosMu(once)) {
+                val t = tvPlusKutuTemizle()
+                if (t.has("hata")) return t
             }
-            Log.i("TvAsistan", "TANI tvplus klavye: odak=${odak?.let { "%.2f,%.2f".format(it.first, it.second) } ?: "yok"} metin='$metin'")
-            if (odak == null || !TvPlusKlavye.odakAdaMi(odak.first, odak.second))
-                return hata("TV+ klavyesinde odak 'a' harfinde değil; tuş yolu hesaplanamadı, yazmadım.")
-            val kod = mapOf("yukari" to 19, "asagi" to 20, "sol" to 21, "sag" to 22, "tamam" to 23)
             val yol = TvPlusKlavye.yol(metin)
-            for (t in yol) {
-                if (gorselGezgin.iptalEdildi) return hata(GorselGezgin.IPTAL_MESAJI)
-                adb.tuslar(listOf(kod.getValue(t))); SystemClock.sleep(120)
-            }
+            if (!tvPlusTuslar(yol)) return hata(GorselGezgin.IPTAL_MESAJI)
             SystemClock.sleep(900)
             b = kare()
             val okunan = try { tvPlusKutuYazisi(b) } finally { b.recycle() }
