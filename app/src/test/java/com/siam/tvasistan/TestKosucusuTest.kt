@@ -42,6 +42,35 @@ class TestKosucusuTest {
         assertFalse(TestKosucusu.Sonuc("a", "A", "x", 1, "k".repeat(500)).json().getString("m").length > 300)
     }
 
+    /** 26.12.2026 incelemesi: çöken test boş liste dönüp "0 başarılı" gibi görünüyordu. */
+    @Test fun bosYaDaKesilenRaporTamamlanmisSayilmaz() {
+        assertEquals("kesildi", TestKosucusu.ozet(emptyList()).getString("durum"))
+        val k = TestKosucusu.kesilme("ekran_ocr", NoClassDefFoundError("mlkit"))
+        assertTrue(k.ayrinti, k.ayrinti.contains("ekran_ocr") && k.ayrinti.contains("NoClassDefFoundError"))
+        val o = TestKosucusu.ozet(listOf(TestKosucusu.Sonuc("a", "A", TestKosucusu.BASARILI, 1, ""), k))
+        assertEquals("kesildi", o.getString("durum")); assertEquals(2, o.getInt("toplam")); assertEquals(1, o.getInt("basarisiz"))
+        assertEquals("tamamlandi", TestKosucusu.ozet(listOf(TestKosucusu.Sonuc("a", "A", TestKosucusu.BASARILI, 1, ""))).getString("durum"))
+    }
+
+    @Test fun goruntuHataNedenleriAyrilir() {
+        // EkranGoruntusu'nun gerçek mesajları
+        assertEquals("izin_yok", TestKosucusu.goruntuHataTuru("Ekran görüntüsü izni yok: Ayarlar → Erişilebilirlik → Jülide'yi bir kez KAPATIP yeniden AÇIN."))
+        assertEquals("guvenli_ekran", TestKosucusu.goruntuHataTuru("Bu ekran korumalı (görüntü alınamaz)."))
+        assertEquals("zaman_asimi", TestKosucusu.goruntuHataTuru("Ekran görüntüsü zaman aşımı."))
+        assertEquals("goruntu_alinamadi", TestKosucusu.goruntuHataTuru("Ekran görüntüsü alınamadı (kod 3)."))
+        assertEquals("goruntu_alinamadi", TestKosucusu.goruntuHataTuru(null))
+        assertEquals(TestKosucusu.BASARISIZ, TestKosucusu.ocrSeviyesi("ocr_hata").first)
+        assertEquals(TestKosucusu.UYARI, TestKosucusu.ocrSeviyesi("ocr_bos").first)
+        assertEquals(TestKosucusu.UYARI, TestKosucusu.ocrSeviyesi("guvenli_ekran").first)
+        assertEquals(TestKosucusu.BASARISIZ, TestKosucusu.ocrSeviyesi("izin_yok").first)
+        assertEquals(TestKosucusu.BASARILI, TestKosucusu.ocrSeviyesi("tamam").first)
+    }
+
+    @Test fun yeniAdayDenenmediDiyeBelirtilir() {
+        val (_, m) = TestKosucusu.modelDenetimi(liste, listOf("gemini-3.8-live"))
+        assertTrue(m, m.contains("denenmedi"))
+    }
+
     @Test fun gorevHalkasiEnCok20() {
         repeat(25) { GorevOlcumu.kaydet(GorevOlcumu.Kayit("ses", it.toLong(), "tamam")) }
         val l = GorevOlcumu.sonKayitlar()

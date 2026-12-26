@@ -830,13 +830,18 @@
   }
   function testSonuc(p) {
     if (!p || p.id !== testId) return;
+    if (p.k === "kopru") return; // TV'nin bağlantı satırı sayıma girer; telefon kendi satırında gidiş-dönüş süresini gösterdi
     testSatir(TEST_IKON[p.durum] || "•", p.ad || p.k, p.ms, p.m);
   }
   function testBitti(p) {
     if (!p || p.id !== testId) return;
     clearTimeout(testBekle); testBtn.disabled = false;
     if (p.hata) { testOzet.textContent = p.hata; return; }
-    testOzet.textContent = "✅ " + (p.basarili + 1) + " · ⚠️ " + p.uyari + " · ❌ " + p.basarisiz + " · ⏭ " + p.atlandi;
+    // Sayımı yalnız TV'nin raporu yapar (0.1.218+: bağlantı satırı dahil). Eski TV'de "toplam" yok: bağlantı satırı eklenir.
+    const yeni = typeof p.toplam === "number";
+    const sayim = "✅ " + (yeni ? p.basarili : p.basarili + 1) + " · ⚠️ " + p.uyari + " · ❌ " + p.basarisiz + " · ⏭ " + p.atlandi;
+    if (yeni && (p.durum === "kesildi" || p.toplam === 0)) { testOzet.textContent = "❌ TEST TAMAMLANMADI (rapor eksik) · " + sayim; return; }
+    testOzet.textContent = sayim;
   }
   // ---- YAZILI KOMUT ve KUMANDA (sesli oturumdan bağımsız; izleme kanalıyla TV'ye gider)
   const komutMetin = $("komutMetin"), komutGonder = $("komutGonder"), komutYanit = $("komutYanit");

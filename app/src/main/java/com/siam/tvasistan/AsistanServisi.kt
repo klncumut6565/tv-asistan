@@ -522,9 +522,11 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
                     telefon?.olayGonder("test_basladi", org.json.JSONObject().put("id", id).put("surum", BuildConfig.VERSION_NAME))
                     testIsci.execute {
                         val l = try { TestKosucusu(this, araclar, ayarlar).calistir { r -> telefon?.olayGonder("test_sonuc", r.json().put("id", id)) } }
-                            catch (e: Exception) { Log.w(ETIKET, "Sistem testi: ${e.message}"); emptyList() }
-                        telefon?.olayGonder("test_bitti", (if (l == null) org.json.JSONObject().put("hata", "Test zaten çalışıyor")
-                            else TestKosucusu.ozet(l)).put("id", id).put("surum", BuildConfig.VERSION_NAME))
+                            catch (e: Throwable) { Log.w(ETIKET, "Sistem testi: ${e.message}"); listOf(TestKosucusu.kesilme("", e)) }
+                        try {
+                            telefon?.olayGonder("test_bitti", (if (l == null) org.json.JSONObject().put("hata", "Test zaten çalışıyor")
+                                else TestKosucusu.ozet(l)).put("id", id).put("surum", BuildConfig.VERSION_NAME))
+                        } catch (e: Throwable) { Log.w(ETIKET, "Sistem testi sonucu gönderilemedi: ${e.message}") }
                     }
                 }
                 // Telefon sayfasındaki yazılı komut kutusu (sesli oturum açmadan)

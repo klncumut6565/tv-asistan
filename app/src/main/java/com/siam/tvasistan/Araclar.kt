@@ -2719,14 +2719,20 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
     fun testEkranOcr(): JSONObject {
         val j = JSONObject()
         val t0 = SystemClock.elapsedRealtime()
-        val bmp = try { ekranGoruntusu.bitmap() } catch (_: Exception) { null }
+        val bmp = try { ekranGoruntusu.bitmap() } catch (e: Exception) { j.put("hata", e.javaClass.simpleName); null }
         j.put("goruntu_ms", SystemClock.elapsedRealtime() - t0)
-        if (bmp == null) return j.put("durum", "goruntu_alinamadi")
+        if (bmp == null) {
+            val neden = if (j.has("hata")) j.optString("hata") else ekranGoruntusu.sonHata
+            return j.put("durum", TestKosucusu.goruntuHataTuru(neden)).put("hata", neden.orEmpty().take(120))
+        }
         try {
             if (EkranGoruntusu.siyahMi(bmp)) return j.put("durum", "goruntu_siyah")
             val t1 = SystemClock.elapsedRealtime()
             val satir = try { yaziTanima.oku(bmp).size } catch (e: Exception) { return j.put("durum", "ocr_hata").put("hata", e.javaClass.simpleName) }
-            return j.put("ocr_ms", SystemClock.elapsedRealtime() - t1).put("satir", satir).put("durum", if (satir == 0) "ocr_bos" else "tamam")
+            j.put("ocr_ms", SystemClock.elapsedRealtime() - t1).put("satir", satir)
+            // oku() hatayı yutup boş liste döndürür: boş sonuçta hata kaydı varsa "OCR boş" değil "OCR hatası"
+            yaziTanima.sonHata?.takeIf { satir == 0 }?.let { return j.put("durum", "ocr_hata").put("hata", it) }
+            return j.put("durum", if (satir == 0) "ocr_bos" else "tamam")
         } finally { bmp.recycle() }
     }
 

@@ -31,13 +31,17 @@ class EkranGoruntusu(private val s: AccessibilityService) {
     private val yurutucu = Executors.newSingleThreadExecutor()
     @Volatile private var sonParmakIzi = 0L
     @Volatile private var sonZaman = 0L
+    /** Son [bitmap] çağrısı başarısızsa nedeni (sistem testi raporu için); başarılıysa null. */
+    @Volatile var sonHata: String? = null
+        private set
 
     /**
      * Yerel işlem (yazı tanıma, odak bulma) için ekran görüntüsü: en çok [enCokGenislik] px. Gemini'ye GİTMEZ.
-     * Çağıran recycle() etmelidir. Alınamazsa null.
+     * Çağıran recycle() etmelidir. Alınamazsa null; nedeni [sonHata]'da (izin yok / korumalı / zaman aşımı…).
      */
     fun bitmap(enCokGenislik: Int = 1920): Bitmap? {
-        val (tam, _) = yakala()
+        val (tam, h) = yakala()
+        sonHata = if (tam == null) (h ?: "Ekran görüntüsü boş.") else null
         tam ?: return null
         if (tam.width <= enCokGenislik) return tam
         val oran = enCokGenislik.toFloat() / tam.width

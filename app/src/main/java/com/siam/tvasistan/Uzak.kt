@@ -94,6 +94,11 @@ object Uzak {
     /** Kayıtlı (son başarıyla alınmış) uzak ayar; yoksa null. AĞ BEKLEMEZ (açılışta 0,2–6 sn kazandırır). */
     fun kayitli(a: Ayarlar): Yapilandirma? = a.uzakAyar?.let { cozumle(it) }?.let { tercihUygula(it, a.sesTercihi, a.duyguTercihi) }
 
+    /** Sistem testi: sunucudaki ayar dosyasına erişim (HTTP kodu, dosya geçerli mi). KAYDETMEZ, çalışan ayarı değiştirmez. */
+    fun sunucuDene(): Pair<Int, Boolean> = http.newCall(Request.Builder().url(ADRES).build()).execute().use { r ->
+        r.code to (r.code == 200 && cozumle(r.body?.string().orEmpty()) != null)
+    }
+
     fun getir(a: Ayarlar): Yapilandirma {
         try {
             val b = Request.Builder().url(ADRES)

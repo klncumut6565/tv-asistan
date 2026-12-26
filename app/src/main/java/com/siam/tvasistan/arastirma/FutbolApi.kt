@@ -102,6 +102,9 @@ object FutbolApi {
         }
     } catch (_: Exception) { null }
 
+    /** Sistem testi: yalnız /status (API-Football'a göre günlük kotadan düşmez). Ağ yoksa null. */
+    fun durum(anahtar: String): JSONObject? = getir(anahtar, "/status")
+
     /** Kurulumda GERÇEK veriyle denetim (3 istek: status, Türkiye ligleri, canlı maçlar). Ağ iş parçacığında çağrılır. */
     fun kontrol(anahtar: String): Kontrol {
         val durum = getir(anahtar, "/status")
