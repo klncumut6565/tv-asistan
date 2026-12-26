@@ -294,6 +294,12 @@
       <button id="guncelleBtn" class="ikincil">TV'yi güncelle</button>
       <p class="ipucu" id="guncelDurum">TV yeni sürümü indirir; sonra TV ekranındaki “Yükle”ye kumandayla basın.</p>
     </section>
+    <section class="kart" id="testKart">
+      <div class="satir"><span>🩺 Sistem testi</span><span id="testOzet">—</span></div>
+      <button id="testBtn" class="ikincil">Testi başlat</button>
+      <p class="ipucu">Yalnız okuyan kontroller: tuşa basmaz, kanal ya da uygulama değiştirmez, Gemini kotası harcamaz.</p>
+      <div id="testListe" class="ipucu" style="text-align:left"></div>
+    </section>
   </details>
 
   <p class="ipucu">Çalışırken ekran kendiliğinden kapanmaz. iPhone, kilit tuşuyla ekran kapatılınca ya da başka uygulamaya geçilince mikrofonu her web sayfası için keser (Apple sınırı); bu yüzden kilit tuşu yerine “Ekranı karart”ı kullanın. Sayfaya dönünce mikrofon kendiliğinden yeniden açılır.</p>
@@ -793,6 +799,45 @@
     guncelDurum.textContent = (p.tamam ? "✓ " : "") + (p.m || "");
     if (p.m && !/denetleniyor/i.test(p.m)) { clearTimeout(guncelBekle); guncelleBtn.disabled = false; }
   }
+  // ---- SİSTEM TESTİ (1. aşama: TV'de yalnız okuyan kontroller; TestKosucusu.kt)
+  const testBtn = $("testBtn"), testListe = $("testListe"), testOzet = $("testOzet");
+  let testId = "", testT0 = 0, testBekle = null;
+  const TEST_IKON = { basarili: "✅", uyari: "⚠️", basarisiz: "❌", atlandi: "⏭" };
+  function testSatir(ikon, ad, ms, m) {
+    const d = document.createElement("div");
+    d.style.margin = "6px 0";
+    const b = document.createElement("b"); b.textContent = ikon + " " + ad + (ms != null ? " · " + ms + " ms" : "");
+    const a = document.createElement("div"); a.textContent = m || ""; a.style.opacity = "0.8";
+    d.appendChild(b); d.appendChild(a); testListe.appendChild(d);
+  }
+  testBtn.addEventListener("click", () => {
+    if (!izleKanal) { testOzet.textContent = "Önce TV kodunu girin."; return; }
+    testId = Date.now().toString(36); testT0 = performance.now();
+    testListe.textContent = ""; testOzet.textContent = "Çalışıyor…"; testBtn.disabled = true;
+    try { izleKanal.send({ type: "broadcast", event: "test_baslat", payload: { id: testId } }); } catch (_) {}
+    clearTimeout(testBekle);
+    testBekle = setTimeout(() => {
+      testBtn.disabled = false;
+      testOzet.textContent = "TV yanıt vermedi";
+      testSatir("❌", "Web ↔ TV köprüsü", null, "TV açık mı (ışık yeşil mi)? Bu test için TV'deki Jülide en az 0.1.216 olmalı.");
+    }, 12000);
+  });
+  function testBasladi(p) {
+    if (!p || p.id !== testId) return;
+    clearTimeout(testBekle);
+    testSatir("✅", "Web ↔ TV köprüsü", Math.round(performance.now() - testT0), "Gidiş-dönüş süresi · TV'deki Jülide " + (p.surum || "?"));
+    testBekle = setTimeout(() => { testBtn.disabled = false; testOzet.textContent = "Test yarıda kaldı (120 sn)"; }, 120000);
+  }
+  function testSonuc(p) {
+    if (!p || p.id !== testId) return;
+    testSatir(TEST_IKON[p.durum] || "•", p.ad || p.k, p.ms, p.m);
+  }
+  function testBitti(p) {
+    if (!p || p.id !== testId) return;
+    clearTimeout(testBekle); testBtn.disabled = false;
+    if (p.hata) { testOzet.textContent = p.hata; return; }
+    testOzet.textContent = "✅ " + (p.basarili + 1) + " · ⚠️ " + p.uyari + " · ❌ " + p.basarisiz + " · ⏭ " + p.atlandi;
+  }
   // ---- YAZILI KOMUT ve KUMANDA (sesli oturumdan bağımsız; izleme kanalıyla TV'ye gider)
   const komutMetin = $("komutMetin"), komutGonder = $("komutGonder"), komutYanit = $("komutYanit");
   let komutBekle = null;
@@ -1114,6 +1159,9 @@
     });
     izleKanal.on("broadcast", { event: "guncelleme_durum" }, ({ payload }) => guncellemeDurumu(payload));
     izleKanal.on("broadcast", { event: "komut_yanit" }, ({ payload }) => komutYanitGeldi(payload));
+    izleKanal.on("broadcast", { event: "test_basladi" }, ({ payload }) => testBasladi(payload));
+    izleKanal.on("broadcast", { event: "test_sonuc" }, ({ payload }) => testSonuc(payload));
+    izleKanal.on("broadcast", { event: "test_bitti" }, ({ payload }) => testBitti(payload));
     izleKanal.on("broadcast", { event: "tus_onay" }, ({ payload }) => tusOnayGeldi(payload));
     izleKanal.on("broadcast", { event: "fare_onay" }, ({ payload }) => fareOnayGeldi(payload));
     izleKanal.on("broadcast", { event: "klavye_onay" }, ({ payload }) => klavyeOnay(payload));

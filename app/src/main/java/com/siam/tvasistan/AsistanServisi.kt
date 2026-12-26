@@ -133,6 +133,8 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
     private var konusOdagi: AudioFocusRequest? = null
     @Volatile private var konusurkenDuraklat = true
 
+    /** Sistem testi kendi iş parçacığında: tuş/klavye kuyruğunu bekletmez. */
+    private val testIsci by lazy { java.util.concurrent.Executors.newSingleThreadExecutor() }
     @Volatile var sonEtkinlik = 0L
         private set
     @Volatile private var bostaZamanAsimiMs = 20_000L
@@ -514,6 +516,17 @@ class AsistanServisi : AccessibilityService(), GeminiLive.Dinleyici {
                 "ses_ayari" -> ana.post { sesAyariGeldi(yuk) }
                 // Telefon sayfasındaki "TV'yi güncelle" düğmesi
                 "guncelle" -> ana.post { telefondanGuncelle() }
+                // Telefon sayfasındaki "Sistem testi" (1. aşama: yalnız okuyan kontroller; TestKosucusu)
+                "test_baslat" -> {
+                    val id = yuk.optString("id").take(24)
+                    telefon?.olayGonder("test_basladi", org.json.JSONObject().put("id", id).put("surum", BuildConfig.VERSION_NAME))
+                    testIsci.execute {
+                        val l = try { TestKosucusu(this, araclar, ayarlar).calistir { r -> telefon?.olayGonder("test_sonuc", r.json().put("id", id)) } }
+                            catch (e: Exception) { Log.w(ETIKET, "Sistem testi: ${e.message}"); emptyList() }
+                        telefon?.olayGonder("test_bitti", (if (l == null) org.json.JSONObject().put("hata", "Test zaten çalışıyor")
+                            else TestKosucusu.ozet(l)).put("id", id).put("surum", BuildConfig.VERSION_NAME))
+                    }
+                }
                 // Telefon sayfasındaki yazılı komut kutusu (sesli oturum açmadan)
                 "komut" -> yuk.optString("m").let { m ->
                     // Sürmekte olan ekran görevini telefondan "dur" ile durdurma: komut kuyruğunu beklemeden

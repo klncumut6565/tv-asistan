@@ -88,6 +88,9 @@ class Adb(private val ctx: Context) {
         return !Regex("(?i)error|exception|unable").containsMatchIn(c)
     }
 
+    /** Sistem testi: zararsız komutla ADB bağlantısını yoklar; cevap metni döner. */
+    fun yoklama(): String = komut("echo julide")
+
     fun tuslar(kodlar: List<Int>) {
         require(kodlar.isNotEmpty() && kodlar.size <= 12 && kodlar.all { it in 1..400 })
         sonTusGonderimi = android.os.SystemClock.elapsedRealtime()

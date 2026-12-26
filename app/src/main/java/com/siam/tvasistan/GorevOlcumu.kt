@@ -12,6 +12,18 @@ package com.siam.tvasistan
  */
 object GorevOlcumu {
 
+    /** Sistem testi için son görevlerin kısa kaydı (yalnız süre ve sonuç; komut içeriği TUTULMAZ). */
+    data class Kayit(val kaynak: String, val sureMs: Long, val sonuc: String)
+    private const val SON_KAC = 20
+    private val sonGorevler = ArrayDeque<Kayit>()
+
+    fun kaydet(k: Kayit) = synchronized(sonGorevler) {
+        sonGorevler.addLast(k)
+        while (sonGorevler.size > SON_KAC) sonGorevler.removeFirst()
+    }
+
+    fun sonKayitlar(): List<Kayit> = synchronized(sonGorevler) { sonGorevler.toList() }
+
     /** Çok adımlı ekran görevleri (görsel gezgin kullananlar). */
     private val GEZINME = setOf("ekranda_gorev", "gorev_yap", "youtube_oynat", "film_ac", "sayfada_oynat", "arama_sonucu")
     private val BILGI = setOf("internette_arastir", "internette_ara", "doviz_kuru", "hava_durumu", "saat_tarih", "mac_bilgisi")
@@ -41,6 +53,7 @@ object GorevOlcumu {
         araclar: List<SozDenetcisi.AracKaydi>, hizli: Boolean, ihlal: SozDenetcisi.Ihlal?,
     ): String {
         val liste = araclar.joinToString(",") { "${it.ad}:${if (it.basarili) "ok" else if (engellendi(it)) "engel" else "hata"}" }
+        kaydet(Kayit(kaynak, sureMs, sonuc(araclar, ihlal)))
         return "TANI gorev kaynak=$kaynak tur=${tur(araclar, hizli)} sure_ms=$sureMs ilk_cevap_ms=${ilkCevapMs ?: "-"} " +
             "model_turu=$modelTuru arac=${araclar.size} hata=${araclar.count { !it.basarili && !engellendi(it) }} " +
             "engel=${araclar.count { engellendi(it) }} araclar=${liste.ifEmpty { "-" }} sonuc=${sonuc(araclar, ihlal)} " +

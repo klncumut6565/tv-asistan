@@ -2636,6 +2636,40 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         return null
     }
 
+    // ───── Sistem testi (TestKosucusu) için YALNIZ OKUYAN ölçümler: tuşa basmaz, kanal/uygulama değiştirmez ─────
+
+    /** Ekran görüntüsü + OCR: süreler ve satır sayısı. durum: tamam / goruntu_alinamadi / goruntu_siyah / ocr_bos / ocr_hata. */
+    fun testEkranOcr(): JSONObject {
+        val j = JSONObject()
+        val t0 = SystemClock.elapsedRealtime()
+        val bmp = try { ekranGoruntusu.bitmap() } catch (_: Exception) { null }
+        j.put("goruntu_ms", SystemClock.elapsedRealtime() - t0)
+        if (bmp == null) return j.put("durum", "goruntu_alinamadi")
+        try {
+            if (EkranGoruntusu.siyahMi(bmp)) return j.put("durum", "goruntu_siyah")
+            val t1 = SystemClock.elapsedRealtime()
+            val satir = try { yaziTanima.oku(bmp).size } catch (e: Exception) { return j.put("durum", "ocr_hata").put("hata", e.javaClass.simpleName) }
+            return j.put("ocr_ms", SystemClock.elapsedRealtime() - t1).put("satir", satir).put("durum", if (satir == 0) "ocr_bos" else "tamam")
+        } finally { bmp.recycle() }
+    }
+
+    /** Erişilebilirlik ağacı: öğe sayısı, ekran kapsama yüzdesi, açık uygulama paketi. */
+    fun testAgac(): JSONObject {
+        val t = SystemClock.elapsedRealtime()
+        val l = ogeler()
+        val dm = s.resources.displayMetrics
+        val kapsama = EkranBirlestir.kapsama(l.map { o -> EkranBirlestir.Yazi(o.metin, Rect().also { o.dugum.getBoundsInScreen(it) }.let { r ->
+            EkranBirlestir.binde(r.left, r.top, r.right, r.bottom, dm.widthPixels, dm.heightPixels) }) })
+        return JSONObject().put("oge", l.size).put("kapsama", kapsama).put("paket", s.aktifPaket ?: "?").put("ms", SystemClock.elapsedRealtime() - t)
+    }
+
+    /** TV'nin kanal arama sağlayıcısı ("atv" sorgusu) ve öğrenilmiş kanal adresi sayısı. */
+    fun testKanalArama(): JSONObject {
+        val t = SystemClock.elapsedRealtime()
+        val satir = KanalArama.coz(adb.kanalAra("atv", 5000)).size
+        return JSONObject().put("ms", SystemClock.elapsedRealtime() - t).put("satir", satir).put("onbellek", kanalAdresleri.size)
+    }
+
     /** Ekrandaki kanal listesini yerel OCR ile okur; görüntü yok/siyahsa null. TANI kanal ocr logu. */
     private fun kanalListesiniOku(): List<KanalOcr.Satir>? {
         val b = ekranGoruntusu.bitmap(1920) ?: run { Log.i("TvAsistan", "TANI kanal ocr: görüntü yok"); return null }
