@@ -47,4 +47,33 @@ class ProfilHizliTest {
         assertFalse(ProfilHizli.odaktaAdVar(listOf("Profil ekle"), "İbrahim"))
         assertFalse(ProfilHizli.odaktaAdVar(emptyList(), "İbrahim"))
     }
+
+    // ── TV+ "Kim izliyor?" (26.12.2026 TV fotoğrafı: Admin / Çocuk / Profil ekle; rozetler adın altında)
+    private val tvplus = listOf(
+        Yazi("Kim izliyor?", 0.45, 0.50, 0.58, 0.54),
+        Yazi("Admin", 0.42, 0.72, 0.49, 0.76),
+        Yazi("Ana Profil", 0.42, 0.76, 0.49, 0.79),
+        Yazi("Çocuk", 0.54, 0.72, 0.61, 0.76),
+        Yazi("Çocuk", 0.55, 0.76, 0.60, 0.79),
+        Yazi("Profil ekle", 0.65, 0.72, 0.74, 0.76))
+
+    @Test fun tvplusProfilSatiri() {
+        assertTrue(ProfilHizli.profilEkraniMi(tvplus))
+        val h = ProfilHizli.hedef(tvplus, "Admin")!!
+        assertEquals(listOf("Admin", "Çocuk", "Profil ekle"), ProfilHizli.satirAdlari(tvplus, h).map { it.metin })  // rozetler alınmaz
+        assertTrue(ProfilHizli.secilemezMi("Profil ekle")); assertFalse(ProfilHizli.secilemezMi("Admin"))
+    }
+
+    @Test fun sariHalkaAcikFarklaKarar() {
+        assertEquals("Admin", ProfilHizli.odaktakiProfil(mapOf("Admin" to 900, "Çocuk" to 400, "Profil ekle" to 0)))
+        assertNull(ProfilHizli.odaktakiProfil(mapOf("Admin" to 500, "Çocuk" to 450)))   // fark az: emin değil
+        assertNull(ProfilHizli.odaktakiProfil(mapOf("Admin" to 60, "Çocuk" to 0)))      // çok az sarı
+        assertEquals("Çocuk", ProfilHizli.odaktakiProfil(mapOf("Admin" to 300, "Çocuk" to 800)))
+    }
+
+    @Test fun hedefeYatayTus() {
+        assertNull(ProfilHizli.yatayTus(0.455, 0.455))
+        assertEquals("sol", ProfilHizli.yatayTus(0.575, 0.455))   // odak Çocuk'ta → sola Admin'e
+        assertEquals("sag", ProfilHizli.yatayTus(0.30, 0.455))
+    }
 }
