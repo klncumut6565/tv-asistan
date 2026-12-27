@@ -1319,6 +1319,8 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             j.has("tik") -> {
                 imlec.basildiGoster()
                 val cift = j.optInt("tik", 1) >= 2
+                // TV+ kartları dokunmayı yok sayıyor (27.12.2026): yalnız orada "seç" komutu / odak + OK
+                if (s.aktifPaket == Uygulamalar.TVPLUS_PAKET) return tvPlusFareTik(cift).put("tur", "tik")
                 sonuc(hareket(imlec.x, imlec.y, cift), if (cift) "çift tık" else "tık").put("tur", "tik")
             }
             j.has("kay") -> {
@@ -1354,6 +1356,75 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
                 null
             }
         }
+    }
+
+    /**
+     * TV+ uygulamasında telefon faresi tıklaması: 1) imlecin altındaki öğeye erişilebilirlik tıklaması,
+     * 2) kart boyundaysa ve ekran değişmediyse odak + OK (odağın KARTTA olduğu doğrulanmadan OK'e basılmaz),
+     * 3) eski yol: gerçek dokunma. Telefon 4,5 sn'de yanıt bekler; beklemeler bu yüzden kısa.
+     */
+    private fun tvPlusFareTik(cift: Boolean): JSONObject {
+        val x = imlec.x; val y = imlec.y
+        val bas = SystemClock.elapsedRealtime()
+        val ciftTik = if (cift) "çift tık" else "tık"
+        fun sonuc(ok: Boolean, yol: String, ayrinti: String): JSONObject {
+            Log.i("TvAsistan", "TANI tvplus fare: x=${x.toInt()} y=${y.toInt()} yol=$yol ok=$ok $ayrinti sure_ms=${SystemClock.elapsedRealtime() - bas}")
+            return JSONObject().put("ok", ok).put("yol", ciftTik)
+        }
+        val dm = s.resources.displayMetrics
+        val dugumler = mutableListOf<AccessibilityNodeInfo>()
+        val kutular = mutableListOf<TvPlusFare.Kutu>()
+        var toplam = 0
+        fun gez(n: AccessibilityNodeInfo, d: Int) {
+            if (d > 50) return
+            toplam++
+            val r = Rect().also { n.getBoundsInScreen(it) }
+            if (n.isVisibleToUser && r.contains(x.toInt(), y.toInt())) {
+                dugumler += n
+                kutular += TvPlusFare.Kutu(r.width(), r.height(), n.isClickable, n.isFocusable)
+            }
+            for (i in 0 until n.childCount) n.getChild(i)?.let { gez(it, d + 1) }
+        }
+        kokler().filter { it.packageName?.toString() == Uygulamalar.TVPLUS_PAKET }.forEach { gez(it, 0) }
+        val tikNo = TvPlusFare.tiklanacak(kutular, dm.widthPixels, dm.heightPixels)
+        val odakNo = TvPlusFare.odaklanacak(kutular, dm.widthPixels, dm.heightPixels)
+        val bilgi = "agac=$toplam altinda=${kutular.size} tiklanir=${tikNo?.let { kutular[it] } ?: "yok"} odaklanir=${odakNo?.let { kutular[it] } ?: "yok"}"
+        val hedefNo = tikNo ?: odakNo
+        // Kart ağaçta yok: bugünkü davranış (doğrulanamaz)
+        if (hedefNo == null) return sonuc(hareket(x, y, cift), "dokunma", bilgi)
+
+        val hedef = dugumler[hedefNo]
+        val onceImza = ekranImzasi()
+        fun acildi(ms: Long): Boolean {
+            val bitis = SystemClock.uptimeMillis() + ms
+            do {
+                SystemClock.sleep(200)
+                if (s.aktifPaket != Uygulamalar.TVPLUS_PAKET || !hedef.refresh() || !hedef.isVisibleToUser) return true
+                val i = ekranImzasi()
+                if (i != 0 && i != onceImza) return true
+            } while (SystemClock.uptimeMillis() < bitis)
+            return false
+        }
+
+        var tik = false
+        if (tikNo != null) {
+            tik = hedef.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            // Küçük düğme (ör. "Listeme ekle"): ikinci kez basmak işlemi geri alabilir → tek tıklamayla yetin
+            if (tik && !TvPlusFare.kartMi(kutular[tikNo], dm.widthPixels, dm.heightPixels)) return sonuc(true, "secim", bilgi)
+            if (tik && acildi(1200)) return sonuc(true, "secim", bilgi)
+        }
+        var odakta = false
+        if (odakNo != null) {
+            val o = dugumler[odakNo]
+            o.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+            SystemClock.sleep(150)
+            odakta = o.refresh() && o.isFocused && o.isVisibleToUser
+            // Geç açılan sayfada OK'e basmamak için basmadan hemen önce yeniden bak
+            if (tik && ekranImzasi() != onceImza) return sonuc(true, "secim_gec", bilgi)
+            if (odakta && tekBas("tamam") && acildi(900)) return sonuc(true, "odak_ok", "$bilgi tik=$tik")
+        }
+        val dokundu = hareket(x, y, cift)
+        return sonuc(dokundu && acildi(500), "dokunma", "$bilgi tik=$tik odakta=$odakta")
     }
 
     private fun imlecKonumu(): String {
@@ -3844,4 +3915,24 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         s.medyaTusu(kod)
         return tamam("Medya komutu gönderildi: $islem")
     }
+}
+
+/** TV+ faresinde imlecin altındaki öğelerden hangisine basılacağı (ekrandan bağımsız, birim testli). */
+internal object TvPlusFare {
+    data class Kutu(val gen: Int, val yuk: Int, val tiklanir: Boolean, val odaklanir: Boolean) {
+        override fun toString() = "${gen}x$yuk"
+    }
+
+    /** Ekranın %40'ından büyük öğe kart değil satır/sayfa kabıdır: basılmaz. */
+    private fun uygun(k: Kutu, ekranGen: Int, ekranYuk: Int): Boolean =
+        k.gen > 0 && k.yuk > 0 && k.gen.toLong() * k.yuk * 10 <= ekranGen.toLong() * ekranYuk * 4
+
+    private fun enKucuk(l: List<Kutu>, g: Int, y: Int, kosul: (Kutu) -> Boolean): Int? =
+        l.indices.filter { kosul(l[it]) && uygun(l[it], g, y) }.minByOrNull { l[it].gen.toLong() * l[it].yuk }
+
+    fun tiklanacak(l: List<Kutu>, ekranGen: Int, ekranYuk: Int): Int? = enKucuk(l, ekranGen, ekranYuk) { it.tiklanir }
+    fun odaklanacak(l: List<Kutu>, ekranGen: Int, ekranYuk: Int): Int? = enKucuk(l, ekranGen, ekranYuk) { it.odaklanir }
+
+    /** Afiş kartı boyu mu (düğme değil): genişlik en az %8, yükseklik en az %12. */
+    fun kartMi(k: Kutu, ekranGen: Int, ekranYuk: Int): Boolean = k.gen * 100L >= ekranGen * 8L && k.yuk * 100L >= ekranYuk * 12L
 }
