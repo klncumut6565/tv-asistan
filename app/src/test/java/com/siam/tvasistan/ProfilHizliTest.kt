@@ -76,4 +76,12 @@ class ProfilHizliTest {
         assertEquals("sol", ProfilHizli.yatayTus(0.575, 0.455))   // odak Çocuk'ta → sola Admin'e
         assertEquals("sag", ProfilHizli.yatayTus(0.30, 0.455))
     }
+
+    /** 27.12.2026 talimat denetimi: TV+'ta görsel gezgine YouTube profili veriliyordu. */
+    @Test fun uygulamayaGoreTercihEdilenProfil() {
+        assertEquals("Admin", ProfilHizli.tercihEdilen("com.turkcell.ott", "İbrahim", "Umut", "Admin"))
+        assertEquals("İbrahim", ProfilHizli.tercihEdilen("com.amazon.amazonvideo.livingroom", "İbrahim", "Umut", "Admin"))
+        assertEquals("Umut", ProfilHizli.tercihEdilen("com.google.android.youtube.tv", "İbrahim", "Umut", "Admin"))
+        assertEquals("Umut", ProfilHizli.tercihEdilen(null, "İbrahim", "Umut", "Admin"))
+    }
 }

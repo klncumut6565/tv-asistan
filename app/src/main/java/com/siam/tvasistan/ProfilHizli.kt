@@ -14,6 +14,16 @@ object ProfilHizli {
 
     private val BASLIK = Regex("\\bkim izliyor\\b|\\bwho s watching\\b|\\bwhos watching\\b|\\bprofil(inizi|ini)? sec|\\bwho is watching\\b")
 
+    /**
+     * Açık uygulamaya göre görsel gezgine verilecek TERCİH EDİLEN profil (27.12.2026 talimat denetimi: TV+'ta
+     * YouTube profili veriliyordu). TV+ → tvplus, Prime (amazon) → prime, diğerleri → youtube.
+     */
+    fun tercihEdilen(paket: String?, prime: String, youtube: String, tvplus: String): String = when {
+        paket == Uygulamalar.TVPLUS_PAKET -> tvplus
+        paket?.contains("amazon", true) == true -> prime
+        else -> youtube
+    }
+
     /** Ekranda profil seçim başlığı var mı? */
     fun profilEkraniMi(l: List<Yazi>): Boolean = l.any { BASLIK.containsMatchIn(Uygulamalar.normal(it.metin)) }
 
