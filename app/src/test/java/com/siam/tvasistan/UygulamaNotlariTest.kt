@@ -158,4 +158,10 @@ class UygulamaNotlariTest {
         notlar.uyariKaydet("com.a", "aç", listOf("tamam×1"), "hakem_reddetti", 10)
         assertFalse(depo.contains("gozlem")); assertTrue(depo.contains("\"tur\":\"hakem_reddetti\""))
     }
+
+    @Test fun korumaliVideoOynarkenYanlisUyariYazilmaz() {
+        assertFalse(UygulamaNotlari.notYazilirMi(basarili = false, korumaliOynuyor = true))
+        assertTrue(UygulamaNotlari.notYazilirMi(basarili = true, korumaliOynuyor = true))
+        assertTrue(UygulamaNotlari.notYazilirMi(basarili = false, korumaliOynuyor = false))
+    }
 }

@@ -43,6 +43,9 @@ class UygulamaNotlari(private val oku: () -> String, private val yaz: (String) -
             return SABIT.firstOrNull { p.contains(it.first) }?.second
         }
 
+        /** Korumalı video oynuyorsa (siyah ekran) gezginin "başarısız" sonucu yanıltıcıdır: uyarı yazılmaz; başarı her zaman yazılır. */
+        fun notYazilirMi(basarili: Boolean, korumaliOynuyor: Boolean) = basarili || !korumaliOynuyor
+
         /** Hedef cümlesi tek satır, kısa. */
         internal fun temizHedef(h: String) = h.replace(Regex("\\s+"), " ").trim().take(80)
     }
