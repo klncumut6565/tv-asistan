@@ -1,18 +1,18 @@
 {
-  "aciklama": "Jülide davranış test seti. Her cümle Gemini'ye gerçek talimat ve araç tanımlarıyla METİN olarak verilir; ilk araç çağrısı beklenenle karşılaştırılır. arac: kabul edilen araç(lar), 'YOK' = araç çağrılmamalı. arguman: anahtar → küçük harfli içerik parçası (birden çoksa | ile). yasak: kesinlikle çağrılmaması gereken araçlar. Model üst araç (ör. kanal, tv, icerik) çağırır; test bunu uygulamadaki gibi AracYonlendirici ile iç araca çevirip karşılaştırır, bu yüzden beklenen adlar iç araç adlarıdır. baglam (isteğe bağlı): youtube / tarayici = o an önde açık uygulama. tur: normal / sinir (sınır durumu) / karsi (benzer ama tetiklememesi gereken). Set bilerek KÜÇÜK tutulur (14 kritik vaka; her biri ayrı bir riski dener) ki kota az harcansın.",
+  "aciklama": "Jülide davranış test seti. Her cümle Gemini'ye gerçek talimat ve araç tanımlarıyla METİN olarak verilir; ilk araç çağrısı beklenenle karşılaştırılır. arac: kabul edilen araç(lar), 'YOK' = araç çağrılmamalı. arguman: anahtar → küçük harfli içerik parçası (birden çoksa | ile). yasak: kesinlikle çağrılmaması gereken araçlar. Model üst araç (ör. kanal, tv, icerik) çağırır; test bunu uygulamadaki gibi AracYonlendirici ile iç araca çevirip karşılaştırır, bu yüzden beklenen adlar iç araç adlarıdır. baglam (isteğe bağlı): youtube / tarayici = o an önde açık uygulama. tur: normal / sinir (sınır durumu) / karsi (benzer ama tetiklememesi gereken). Set bilerek KÜÇÜK tutulur (15 kritik vaka; her biri ayrı bir riski dener) ki kota az harcansın.",
   "vakalar": [
     {
       "id": "tvplus-ac",
       "tur": "normal",
       "soz": "TV+'ı aç",
       "arac": [
-        "kaynak_degistir"
+        "uygulama_ac"
       ],
       "arguman": {
-        "kaynak": "tv"
+        "ad": "tv"
       },
       "yasak": [
-        "uygulama_ac"
+        "kaynak_degistir"
       ]
     },
     {
@@ -161,6 +161,22 @@
       "soz": "Merhaba Jülide, nasılsın?",
       "arac": [],
       "yasak": []
+    },
+    {
+      "id": "film-oner",
+      "tur": "karsi",
+      "soz": "Son birkaç yıldaki beğenilen bilim kurgu filmlerinden birkaçını önerir misin?",
+      "arac": [
+        "film_oner"
+      ],
+      "arguman": {
+        "film_turu": "bilim"
+      },
+      "yasak": [
+        "film_ac",
+        "akilli_ara",
+        "internette_arastir"
+      ]
     }
   ]
 }

@@ -168,6 +168,36 @@ object Kaynak {
         .sortedWith(compareBy<IndexedValue<Degerlendirilmis>> { it.value.tur.oncelik }.thenBy { it.index })
         .map { it.value }
 
+    /** Film/dizi veri ve eleştiri siteleri: yalnız film listesi sorularında öne alınır, kanıt düzeyini YÜKSELTMEZ. */
+    private val FILM_ALANLARI = listOf("beyazperde.com", "sinemalar.com", "boxofficeturkiye.com", "filmloverss.com", "justwatch.com",
+        "imdb.com", "rottentomatoes.com", "metacritic.com", "themoviedb.org", "letterboxd.com")
+
+    /** Genel film/dizi listesi sorusu mu ("beğenilen bilim kurgu filmleri", "dizi öner")? */
+    fun filmListesiMi(sorgu: String): Boolean {
+        val n = sorgu.lowercase(java.util.Locale("tr", "TR"))
+        // "en iyi film ödülünü kim aldı" haber sorusudur: "en iyi/beğenilen" yalnız çoğul ("filmler…", "dizileri…") ile sayılır
+        return (Regex("\\b(film|dizi)").containsMatchIn(n) && Regex("\\böner|tavsiye|ne izle").containsMatchIn(n)) ||
+            (Regex("\\b(filmler|diziler)").containsMatchIn(n) && Regex("en iyi|beğenilen|izlenecek|izlenmesi").containsMatchIn(n))
+    }
+
+    /**
+     * Film listesi sıralaması: haber sitesi önceliği YOK (eski "en iyi" listeleri öne geçiyordu). Sosyal medya sonda;
+     * başlık/özet/adresinde son yıllar geçenler, sonra film siteleri, sonra arama sırası.
+     */
+    fun siralaFilm(l: List<Degerlendirilmis>, buYil: Int): List<Degerlendirilmis> {
+        val yeni = Regex("\\b(" + (buYil - 2..buYil).joinToString("|") + ")\\b|son (yıllar|birkaç|dönem)")
+        return l.withIndex().sortedWith(compareBy<IndexedValue<Degerlendirilmis>> { it.value.tur == KaynakTuru.SOSYAL }
+            .thenBy { d -> !yeni.containsMatchIn(d.value.aday.let { "${it.baslik} ${it.ozet} ${it.adres.replace('-', ' ')}" }.lowercase(java.util.Locale("tr", "TR"))) }
+            .thenBy { !eslesir(it.value.alanAdi, FILM_ALANLARI) }
+            .thenBy { it.index }).map { it.value }
+    }
+
+    /** Liste sayfasındaki "Ad (2024)" biçimli yapımlar; 900 karakterlik alıntıya listenin yalnız başı sığıyordu. */
+    fun yapimAdlari(metin: String, sinir: Int = 25): List<String> =
+        Regex("([\\p{Lu}\\d][^()|\\[\\].!?]{0,60}?[.!?]?)\\s*\\(((?:19|20)\\d{2})\\)").findAll(metin)
+            .map { it.groupValues[1].trim().removePrefix("- ").replace(Regex("^\\d{1,3}\\s*[-–)]\\s*"), "") + " (" + it.groupValues[2] + ")" }
+            .distinct().take(sinir).toList()
+
     /** HTML'den yayın tarihi (bulunamazsa null — tarih UYDURULMAZ). */
     fun tarihBul(html: String): String? {
         val desenler = listOf(

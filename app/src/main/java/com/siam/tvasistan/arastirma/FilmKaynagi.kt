@@ -57,6 +57,15 @@ object FilmKaynagi {
     )
     private val IZLE_TURLERI = setOf("FLATRATE", "FREE", "ADS")
 
+    /** Yapım, adı söylenen platformda abonelikle ya da ücretsiz izlenebiliyor mu? (film önerisi süzgeci) */
+    fun platformdaMi(f: Film, platform: String): Boolean {
+        val p = normal(platform).replace(" ", "")
+        if (p.isEmpty()) return false
+        val teknik = if (platform.trim().lowercase().replace(" ", "") in setOf("tv+", "tvplus")) TVPLUS_TEKNIK
+            else ABONELIK_TEKNIK.entries.firstOrNull { '+' !in it.key && p.contains(it.key) }?.value
+        return f.teklifler.any { it.tur in IZLE_TURLERI && if (teknik != null) it.teknik in teknik else normal(it.platform).replace(" ", "").contains(p) }
+    }
+
     fun sorguGovdesi(ad: String): JSONObject = JSONObject()
         .put("query", SORGU)
         .put("variables", JSONObject()

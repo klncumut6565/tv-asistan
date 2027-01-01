@@ -38,7 +38,7 @@ object Arastirmaci {
     /** Google'a dayalı cevap (test için değiştirilebilir): (apiAnahtari, sorgu, guncellik, baglam) → paket ya da null. */
     internal var googleArama: (String, String, String, String) -> JSONObject? = GeminiArama::ara
 
-    /** [anahtar] = Gemini API anahtarı; verilirse önce Gemini 2.5 Flash + Google araması (ücretsiz kota), olmazsa eski yol. */
+    /** [anahtar] = Gemini API anahtarı; verilirse önce Gemini + Google araması ([GeminiArama]), olmazsa eski yol. */
     fun arastir(sorguHam: String, guncellik: String = "yakin", konu: String = "genel", baglam: String = "", anahtar: String = ""): JSONObject {
         val sorgu = Kaynak.normalSorgu(sorguHam)
         if (sorgu.length < 2) return JSONObject().put("hata", "Arama metni boş.")
@@ -75,7 +75,9 @@ object Arastirmaci {
 
     private fun calis(sorgu: String, guncellik: String, konu: String, baglam: String): JSONObject {
         val baslangic = System.currentTimeMillis()
-        val haber = guncellik != "kalici" || konu in setOf("spor", "haber", "ekonomi")
+        // Film listesi haber değildir: haber araması ve haber sitesi önceliği eski listeleri öne alıyordu (01.01.2027)
+        val filmListesi = Kaynak.filmListesiMi(sorgu)
+        val haber = !filmListesi && (guncellik != "kalici" || konu in setOf("spor", "haber", "ekonomi"))
         val aramaMetni = tarihliSorgu(if (baglam.isNotBlank() && baglam.length < 80) "$sorgu $baglam" else sorgu)
 
         // 1) Adaylar: sağlayıcılar sırayla (biri çökerse diğeri), haber + web
@@ -101,27 +103,29 @@ object Arastirmaci {
         }
 
         // 2) Değerlendirme: tür, güvenilir kaynak önce; aynı siteden en çok 2
-        var degerlendirilen = Kaynak.sirala(tekil.map { Degerlendirilmis(it, Kaynak.siniflandir(it.adres), Kaynak.alanAdi(it.adres)) })
+        val hepsi = tekil.map { Degerlendirilmis(it, Kaynak.siniflandir(it.adres), Kaynak.alanAdi(it.adres)) }
+        var degerlendirilen = if (filmListesi) Kaynak.siralaFilm(hepsi, Calendar.getInstance().get(Calendar.YEAR)) else Kaynak.sirala(hepsi)
+        val siteBasi = if (filmListesi) 1 else 2
         val siteSayaci = mutableMapOf<String, Int>()
-        degerlendirilen = degerlendirilen.filter { (siteSayaci.merge(it.alanAdi, 1, Int::plus) ?: 1) <= 2 }.take(ADAY_SINIRI)
+        degerlendirilen = degerlendirilen.filter { (siteSayaci.merge(it.alanAdi, 1, Int::plus) ?: 1) <= siteBasi }.take(ADAY_SINIRI)
         vikipedi?.let { (aday, metin) ->
             degerlendirilen = degerlendirilen + Degerlendirilmis(aday, KaynakTuru.YETKILI, "tr.wikipedia.org", IcerikDurumu.ALINDI, metin)
         }
 
         // 3) Sayfa içeriği: sosyal medya hariç en iyi 3 kaynak paralel okunur
         val okunacak = degerlendirilen.filter { it.durum == IcerikDurumu.ALINMADI && it.tur != KaynakTuru.SOSYAL }.take(OKUMA_SINIRI)
-        val gorevler = okunacak.map { d -> Callable<Unit> { oku(d) } }
+        val gorevler = okunacak.map { d -> Callable<Unit> { oku(d, if (filmListesi) 20_000 else 6000) } }
         val kalan = (18_000 - (System.currentTimeMillis() - baslangic)).coerceAtLeast(3_000)
         runCatching { havuz.invokeAll(gorevler, kalan, TimeUnit.MILLISECONDS) }
-        return paketle(sorgu, aramaMetni, degerlendirilen)
+        return paketle(sorgu, aramaMetni, degerlendirilen, filmListesi)
     }
 
-    private fun oku(d: Degerlendirilmis) {
+    private fun oku(d: Degerlendirilmis, sinir: Int) {
                 try {
                     val y = WebAlici.getir(d.aday.adres)
                     d.sayfaTarihi = Kaynak.tarihBul(y.metin)
                     d.kanonik = Kaynak.kanonikBul(y.metin)
-                    val m = Kaynak.anaMetin(y.metin, 6000)
+                    val m = Kaynak.anaMetin(y.metin, sinir)
                     if (m != null && m.length >= 150) { d.metin = m; d.durum = IcerikDurumu.ALINDI }
                     else d.durum = IcerikDurumu.KISMI
                 } catch (e: WebAlici.EngelHatasi) {
@@ -131,7 +135,7 @@ object Arastirmaci {
                 }
     }
 
-    private fun paketle(sorgu: String, aramaMetni: String, degerlendirilen: List<Degerlendirilmis>): JSONObject {
+    private fun paketle(sorgu: String, aramaMetni: String, degerlendirilen: List<Degerlendirilmis>, filmListesi: Boolean): JSONObject {
         // 4) Bağımsızlık ve kanıt düzeyi
         Kaynak.kopyalariIsaretle(degerlendirilen)
         val duzey = Kaynak.kanitDuzeyi(degerlendirilen)
@@ -147,7 +151,9 @@ object Arastirmaci {
                 .put("icerik", d.durum.kod)
                 .put("yayin_tarihi", d.sayfaTarihi ?: d.aday.yayinTarihi ?: JSONObject.NULL)
                 .put("adres", (d.kanonik?.takeIf { Kaynak.guvenliAdres(it) } ?: d.aday.adres).take(240))
-            if (d.durum == IcerikDurumu.ALINDI && d.metin != null) o.put("alinti", Kaynak.ilgiliBolum(d.metin!!, sorgu, ALINTI))
+            if (d.durum == IcerikDurumu.ALINDI && d.metin != null) o.put("alinti", Kaynak.ilgiliBolum(d.metin!!, sorgu, ALINTI)).apply {
+                if (filmListesi) Kaynak.yapimAdlari(d.metin!!).takeIf { it.isNotEmpty() }?.let { put("sayfadaki_yapimlar", JSONArray(it)) }
+            }
             else if (d.aday.ozet.isNotBlank()) o.put("ozet_yalnizca_arama_motoru", d.aday.ozet.take(260))
             d.kopyasi?.let { o.put("kopya_metin", "$it ile aynı metin — bağımsız doğrulama sayılmaz") }
             kaynaklar.put(o)
@@ -161,7 +167,7 @@ object Arastirmaci {
             .put("kanit_aciklama", duzey.aciklama)
             .put("okunan_sayfa", okunan)
             .put("kaynaklar", kaynaklar)
-            .put("cevap_kurallari", "Yalnızca 'alinti' alanlarında yazanı kesin bilgi olarak söyle; 'ozet_yalnizca_arama_motoru' doğrulanmamış özettir. " +
+            .put("cevap_kurallari", "Yalnızca 'alinti'${if (filmListesi) " ve 'sayfadaki_yapimlar'" else ""} alanlarında yazanı kesin bilgi olarak söyle; 'ozet_yalnizca_arama_motoru' doğrulanmamış özettir. " +
                 "Sayı/saat/isim/tarih UYDURMA. Kaynaklar çelişiyorsa ikisini de söyle. Kanıt yetersizse 'kesin bilgi bulamadım' de. " +
                 "Yayın tarihi ile araştırma zamanını karıştırma. Cevabın sonunda en güvenilir kaynağın sitesini an. 1-4 cümle, sesli ve doğal Türkçe.")
     }

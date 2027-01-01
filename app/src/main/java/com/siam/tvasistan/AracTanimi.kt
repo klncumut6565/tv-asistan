@@ -112,10 +112,19 @@ object AracTanimi {
                 P("tuslar", "STRING", "kaydet: isteğe bağlı 'geri*3, sol*5, yukari*3, sag, tamam' biçiminde dizi"),
                 P("giris", "STRING", "giris_ayarla: 'HDMI 1'...'HDMI 4' ya da 'yok'")
             ), listOf("islem")))
-        .put(fn("bilgi", "Sesle cevaplanan BİLGİ soruları (tarayıcı açmaz). mac: FUTBOL — canlı skor, kaç kaç, dakika, golü kim attı, kartlar, VAR, bugünkü maçlar, takımın sıradaki maçı, SÜPER LİG PUAN DURUMU ve FİKSTÜRÜ (API-Football resmî verisi; yoksa kendisi internete bakar); arastir: diğer genel/güncel her bilgi (başka liglerin puan durumu, haber, kişi, olay, bilim, tarif, ürün, mevzuat), kaynakları okuyup kanıt düzeyiyle kanıt paketi döndürür; doviz: TCMB kuru; hava: şehrin havası ve 3 günlük tahmin; saat: şu anki saat, tarih, gün (ASLA tahmin etme, her soruda çağır).",
+        .put(fn("bilgi", "Sesle cevaplanan BİLGİ soruları (tarayıcı açmaz). mac: FUTBOL — canlı skor, kaç kaç, dakika, golü kim attı, kartlar, VAR, bugünkü maçlar, takımın sıradaki maçı, SÜPER LİG PUAN DURUMU ve FİKSTÜRÜ (API-Football resmî verisi; yoksa kendisi internete bakar); arastir: diğer genel/güncel her bilgi (başka liglerin puan durumu, haber, kişi, olay, bilim, tarif, ürün, mevzuat), kaynakları okuyup kanıt düzeyiyle kanıt paketi döndürür; doviz: TCMB kuru; hava: şehrin havası ve 3 günlük tahmin; saat: şu anki saat, tarih, gün (ASLA tahmin etme, her soruda çağır); film_oner: film/dizi ÖNERİSİ ('film öner', 'ne izlesem', 'son yılların beğenilen bilim kurgu filmleri') — hiçbir şey açmaz; film_bilgi: bir film/dizinin KONUSU ('konusu ne', 'ikincisini anlat').",
             listOf(
-                P("islem", "STRING", "Ne yapılacak", listOf("mac", "arastir", "doviz", "hava", "saat")),
-                P("sorgu", "STRING", "arastir: kullanıcının sorusu doğal haliyle; takip sorusunda önceki konuyu ekle"),
+                P("islem", "STRING", "Ne yapılacak", listOf("mac", "arastir", "doviz", "hava", "saat", "film_oner", "film_bilgi")),
+                P("sorgu", "STRING", "arastir / film_oner: kullanıcının sorusu doğal haliyle; takip sorusunda önceki konuyu ekle"),
+                P("film_turu", "STRING", "film_oner: tür, ör. 'bilim kurgu', 'romantik komedi'; söylenmediyse boş"),
+                P("donem", "STRING", "film_oner: son_yillar ('son birkaç yıl'), yeni, klasik, hepsi", listOf("son_yillar", "yeni", "klasik", "hepsi")),
+                P("yil_en_az", "INTEGER", "film_oner: yalnız kullanıcı açık yıl söylediyse"),
+                P("yil_en_cok", "INTEGER", "film_oner: yalnız kullanıcı açık yıl söylediyse"),
+                P("dizi", "BOOLEAN", "film_oner: dizi isteniyorsa true"),
+                P("platform", "STRING", "film_oner: yalnız kullanıcı söylediyse (Prime Video, TOD, TV+...)"),
+                P("haric", "STRING", "film_oner: 'başka öner' denince daha önce söylediğin adlar, virgülle"),
+                P("ad", "STRING", "film_bilgi: film/dizi adı ('ikincisi' denirse önerdiğin ikinci yapımın adı)"),
+                P("yil", "INTEGER", "film_bilgi: biliniyorsa yapım yılı"),
                 P("guncellik", "STRING", "arastir: anlik (canlı/bugün), yakin (son günler), kalici (değişmeyen bilgi)", listOf("anlik", "yakin", "kalici")),
                 P("konu", "STRING", "arastir: konu sınıfı", listOf("genel", "spor", "haber", "ekonomi", "bilim", "saglik", "hukuk", "teknoloji", "urun", "kultur")),
                 P("baglam", "STRING", "arastir: takip sorusuysa önceki konuşmadan kısa bağlam"),
@@ -154,6 +163,16 @@ object AracTanimi {
                 P("kapsam", "STRING", "canli / bugun / siradaki (gelecek maç) / son (bitmiş son maç) / puan_durumu / fikstur / sonuclar (Süper Lig)", listOf("canli", "bugun", "siradaki", "son", "puan_durumu", "fikstur", "sonuclar")),
                 P("sorgu", "STRING", "Kullanıcının sorusu doğal haliyle (yedek internet araması için)")
             )))
+        .put(fn("film_oner", "FİLM/DİZİ ÖNERİSİ: türe, döneme ve platforma göre beğenilen yapımlar (JustWatch + IMDb puanı; olmazsa internet araması). Hiçbir şey açmaz.",
+            listOf(
+                P("film_turu", "STRING", "Tür; söylenmediyse boş"),
+                P("donem", "STRING", "son_yillar / yeni / klasik / hepsi", listOf("son_yillar", "yeni", "klasik", "hepsi")),
+                P("yil_en_az", "INTEGER", "Açık yıl söylendiyse"), P("yil_en_cok", "INTEGER", "Açık yıl söylendiyse"),
+                P("dizi", "BOOLEAN", "Dizi isteniyorsa true"), P("platform", "STRING", "Kullanıcı söylediyse"),
+                P("haric", "STRING", "Daha önce önerilenler, virgülle"), P("sorgu", "STRING", "Kullanıcının sorusu (yedek internet araması için)")
+            )))
+        .put(fn("film_bilgi", "Bir film/dizinin kısa konusu, yılı, puanı ve nerede izlendiği (JustWatch; olmazsa internet araması). Hiçbir şey açmaz.",
+            listOf(P("ad", "STRING", "Film/dizi adı"), P("yil", "INTEGER", "Biliniyorsa yapım yılı")), listOf("ad")))
         .put(fn("saka_modu", "ŞAKA (TEKRARLAMA) MODU: açıkken Jülide kullanıcının söylediğini kelimesi kelimesine, hiçbir şey eklemeden tekrar eder. 'Söylediklerimi tekrarla', 'dediklerimi tekrar et', 'şaka modunu aç' → acik=true. 'Şaka modunu kapat', 'tekrarlamayı bırak', 'normal moda dön' → acik=false.",
             listOf(P("acik", "BOOLEAN", "true: modu aç, false: kapat")), listOf("acik")))
         .put(fn("internette_arastir", "İNTERNET ARAŞTIRMASI (ücretsiz): genel ya da güncel BİLGİ sorularında kullan (bugünkü maçlar, skor, puan durumu, haber, kişi, olay, bilim, tarih, tarif, ürün, mevzuat...). Tarayıcı AÇMAZ. Birden çok kaynağı bulur, en güvenilirlerin sayfasını okur, kopyaları ayıklar ve kanıt düzeyiyle (güçlü/orta/yetersiz) kaynaklı bir kanıt paketi döndürür. Döviz için doviz_kuru, hava için hava_durumu daha nettir.",

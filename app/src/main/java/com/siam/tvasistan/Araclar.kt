@@ -101,6 +101,7 @@ GÖREVİN: kullanıcının sesli komutlarını araçlarla TV'de gerçekten uygul
 - icerik "soru_sor" döndürürse HİÇBİR ŞEY AÇILMAMIŞTIR: kullanıcıya kısaca hangi platformdan açacağını sor (ör. "YouTube'dan mı açayım, Spotify'dan mı?"), cevap gelince aynı sorgu ve platform ile tekrar çağır. "Fark etmez" derse ilk seçeneği kullan.
 - FİLM: icerik film yasal yayında değil derse lisanssız site açma ya da önerme; fragmanı varsa "fragmanını açayım mı?" diye sor, onaylarsa icerik(sorgu, fragman=true). Tarayıcı önerme; kullanıcı kendisi "tarayıcıdan aç" derse platform=tarayıcı.
 - ABONELİK: Kullanıcının abonelikleri YALNIZCA şunlar: ${abonelikler.joinToString(", ")}, Spotify ve TV+ (TV'deki TV+ UYGULAMASI; HDMI'de ayrıca Turkcell kutusu var). Abonelik dışı ÜCRETLİ platformları (Netflix, Disney+, Exxen vb.) önerme, açma, onlarda arama; yalnız "orada var, aboneliğinde yok" diye bilgi ver.
+- FİLM/DİZİ ÖNERİSİ ("film öner", "ne izlesem", "son yılların beğenilen bilim kurgu filmleri") → bilgi(islem=film_oner, film_turu, donem); HİÇBİR ŞEY AÇMA, icerik ÇAĞIRMA. Tür söylenmediyse sormadan öner. Konusu sorulursa ("konusu ne", "ikincisini anlat") → bilgi(islem=film_bilgi, ad=o filmin adı). Kullanıcı açıkça "aç/izle" derse icerik.
 - TARAYICIDA ARAMA: Sonuç listesi gelince ilk 3-5 sonucu site adıyla kısaca oku ve hangisini açacağını sor; siteyi SEN seçme. "İkincisini aç" → tarayici(islem=sonucu_ac, sira=2); "sonuçlar neler" → tarayici(islem=sonuclari_listele); "sonraki/önceki sonuç" → tarayici(islem=sonraki_sonuc/onceki_sonuc); "bunu aç" → tarayici(islem=secili_sonucu_ac). Bu sayfada ekran(islem=tikla) kullanma. Açılan sayfada "oynat / filmi başlat" → tarayici(islem=sayfada_oynat), gerekirse tarayici(islem=tam_ekran). "Sayfayı büyüt/küçült" → tarayici(islem=buyut/kucult). Belirli web adresi → tarayici(islem=adres_ac).
 - MAÇ SONUÇLARI / CANLI SKOR sayfasını AÇ/GÖSTER denince → tarayici(islem=adres_ac, url=${HizliKomut.CANLI_SKOR_ADRESI}). Soru ("kaç kaç", "hangi maçlar var", "sonucu ne") ise sayfa AÇMA, bilgi ile sesli cevapla.
 - İMLEÇ: "İmleci göster", "sağa götür", "biraz aşağı", "şuna tıkla" (tarayıcıda) → imlec. İmleç taşındıktan sonra altındaki öğeyi kısaca söyle; tıklamadan önce emin değilsen sor.
@@ -186,6 +187,8 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
             "internette_arastir", "internette_ara" -> com.siam.tvasistan.arastirma.Arastirmaci.arastir(
                 a.optString("sorgu"), a.optString("guncellik", "yakin"), a.optString("konu", "genel"), a.optString("baglam"), ayar.geminiAnahtari)
             "mac_bilgisi" -> macBilgisi(a)
+            "film_oner" -> filmOner(a)
+            "film_bilgi" -> filmBilgi(a)
             "doviz_kuru" -> com.siam.tvasistan.arastirma.ResmiVeri.doviz(a.optString("birim"))
             "hava_durumu" -> {
                 val tercih = s.getSharedPreferences("julide_arastirma", 0)
@@ -315,6 +318,41 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         return com.siam.tvasistan.arastirma.Arastirmaci.arastir(sorgu, "anlik", "spor", takim, ayar.geminiAnahtari)
             .put("kaynak_notu", "Bu sonuç API-Football'dan DEĞİL, internet aramasından (neden: ${r.optString("neden")}). " +
                 "Araştırma kurallarını uygula; skoru verinin saati/kaynağıyla söyle, kesin canlı skor gibi sunma.")
+    }
+
+    /** Film/dizi önerisi: JustWatch; veri yoksa ya da erişilemezse internet araması. Hiçbir şey AÇMAZ. */
+    private fun filmOner(a: JSONObject): JSONObject {
+        val tur = a.optString("film_turu").trim()
+        val dizi = a.optBoolean("dizi", false)
+        val donem = a.optString("donem")
+        val platform = a.optString("platform").trim()
+        val buYil = java.time.LocalDate.now().year
+        val bas = SystemClock.elapsedRealtime()
+        var neden = "uygun yapım yok"
+        val r = try {
+            com.siam.tvasistan.arastirma.FilmOneri.oner(tur, donem, a.optInt("yil_en_az"), a.optInt("yil_en_cok"), dizi, platform,
+                a.optString("haric").split(','), tumAbonelikler(), Uygulamalar.tvPlus(s) != null, buYil)
+        } catch (e: Exception) { neden = e.message?.take(80) ?: e.javaClass.simpleName; null }
+        Log.i("TvAsistan", "TANI film öner: tur='${tur.take(30)}' donem=$donem dizi=$dizi platform='${platform.take(20)}' " +
+            "sonuc=${r?.optJSONArray("oneriler")?.length() ?: "yedek ($neden)"} ${SystemClock.elapsedRealtime() - bas} ms")
+        if (r != null) return r
+        val yillar = if (donem == "son_yillar" || donem == "yeni") "${buYil - 2} ${buYil - 1} $buYil" else ""
+        val sorgu = "en iyi $tur ${if (dizi) "dizileri" else "filmleri"} $platform $yillar".replace(Regex("\\s+"), " ").trim()
+        return com.siam.tvasistan.arastirma.Arastirmaci.arastir(sorgu, "yakin", "kultur", "", ayar.geminiAnahtari)
+            .put("kaynak_notu", "Film veri kaynağından sonuç yok ($neden); bu internet araması. Yalnız kaynakta adı geçen yapımları öner; HİÇBİR ŞEY AÇILMADI.")
+    }
+
+    /** Film/dizi konusu: JustWatch; yoksa internet araması. Hiçbir şey AÇMAZ. */
+    private fun filmBilgi(a: JSONObject): JSONObject {
+        val ad = a.optString("ad").trim().take(100)
+        if (ad.isEmpty()) return hata("Film adı boş. Kullanıcıya hangi film olduğunu sor.")
+        var neden = "konu kaydı yok"
+        val r = try {
+            com.siam.tvasistan.arastirma.FilmOneri.bilgi(ad, a.optInt("yil"), tumAbonelikler(), Uygulamalar.tvPlus(s) != null)
+        } catch (e: Exception) { neden = e.message?.take(80) ?: e.javaClass.simpleName; null }
+        Log.i("TvAsistan", "TANI film bilgi: ad='${ad.take(40)}' sonuc=${if (r == null) "yedek ($neden)" else if (r.has("adaylar")) "adaylar" else "bulundu"}")
+        return r ?: com.siam.tvasistan.arastirma.Arastirmaci.arastir("$ad filminin konusu", "kalici", "kultur", "", ayar.geminiAnahtari)
+            .put("kaynak_notu", "Konuyu 2-3 cümleyle anlat, sonunu söyleme. HİÇBİR ŞEY AÇILMADI.")
     }
 
     private fun oturumDurumu(): String = when (s.durum) {

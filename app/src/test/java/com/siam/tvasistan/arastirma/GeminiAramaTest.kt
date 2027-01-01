@@ -43,4 +43,13 @@ class GeminiAramaTest {
         assertEquals(3, k.length())   // özet + 2 kaynak
         assertTrue(p.has("GUVENILMEYEN_KAYNAK_ICERIGI"))
     }
+
+    /** 01.01.2027: kapanan gemini-2.5-flash ücretsiz katmanda aramasız modele yönleniyordu. */
+    @Test fun kapananModelKullanilmaz() {
+        org.junit.Assert.assertFalse("gemini-2.5-flash" in GeminiArama.MODELLER)
+        org.junit.Assert.assertEquals("gemini-2.5-flash-lite", GeminiArama.MODELLER.first())
+        val d = { m: String -> GeminiArama.govde(m, "x").getJSONObject("generationConfig").getJSONObject("thinkingConfig") }
+        org.junit.Assert.assertTrue(d("gemini-2.5-flash-lite").has("thinkingBudget"))
+        org.junit.Assert.assertTrue(d("gemini-3.5-flash-lite").has("thinkingLevel"))
+    }
 }

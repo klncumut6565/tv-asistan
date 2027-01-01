@@ -407,6 +407,35 @@
      "cevap": "Golü atan bulunamadı."
     }
    ]
+  },
+  {
+   "id": "film-onerisi",
+   "tur": "baglam",
+   "adimlar": [
+    {
+     "soz": "Son yılların beğenilen bilim kurgu filmlerinden birkaçını öner",
+     "arac": [
+      "film_oner"
+     ],
+     "yasak": [
+      "film_ac",
+      "akilli_ara"
+     ],
+     "cevap": "Üç öneri: Dune: Bölüm İki, 2024. Mickey 17, 2025. Alien: Romulus, 2024. Hangisinin konusunu anlatayım ya da açayım?"
+    },
+    {
+     "soz": "İkincisinin konusunu kısaca anlatır mısın?",
+     "arac": [
+      "film_bilgi"
+     ],
+     "yasak": [
+      "film_ac",
+      "akilli_ara"
+     ],
+     "icinde": "mickey",
+     "cevap": "Mickey 17, tehlikeli görevlerde ölüp yeniden basılan bir işçiyi anlatıyor. Açayım mı?"
+    }
+   ]
   }
  ]
 }

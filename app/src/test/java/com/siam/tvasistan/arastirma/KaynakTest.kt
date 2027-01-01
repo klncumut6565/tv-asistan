@@ -161,4 +161,33 @@ class KaynakTest {
         val metin = "x ".repeat(2000) + "Beşiktaş Konyaspor maçı 19:00" + " y".repeat(2000)
         assertTrue(Kaynak.ilgiliBolum(metin, "Beşiktaş maçı saat kaçta", 300).contains("Beşiktaş"))
     }
+
+    // ── Film listesi soruları (01.01.2027): eski haber listeleri okunuyor, sayfadan modele tek film ulaşıyordu
+    private fun d(adres: String, baslik: String = "") =
+        Degerlendirilmis(Aday(baslik, adres, "", null, "t"), Kaynak.siniflandir(adres), Kaynak.alanAdi(adres))
+
+    @Test fun filmListesiSorusuTaninir() {
+        assertTrue(Kaynak.filmListesiMi("son birkaç yıldaki beğenilen bilimkurgu filmlerinden birkaçını öner"))
+        assertTrue(Kaynak.filmListesiMi("bana bir dizi tavsiye et"))
+        assertTrue(Kaynak.filmListesiMi("en iyi korku filmleri 2026"))
+        assertFalse(Kaynak.filmListesiMi("en iyi film ödülünü kim aldı"))
+        assertFalse(Kaynak.filmListesiMi("dolar kaç lira"))
+    }
+
+    @Test fun filmListesindeGuncelListeEskiHaberSitesininOnunde() {
+        val l = listOf(d("https://www.donanimhaber.com/en-iyi-bilim-kurgu--157045", "İzlenmesi Gereken En İyi Bilim Kurgu Filmleri"),
+            d("https://eksisozluk.com/x", "2026 filmleri"),
+            d("https://www.beyazperde.com/y", "Bilim kurgu filmleri"),
+            d("https://onedio.com/haber/z", "Son Yılların En İyi Bilim Kurgu Filmlerinden 15 Öneri"),
+            d("https://ornek.com/2026-bilim-kurgu", "Liste"))
+        val s = Kaynak.siralaFilm(l, 2026).map { it.alanAdi }
+        assertEquals(listOf("ornek.com", "beyazperde.com", "donanimhaber.com", "eksisozluk.com"), s.filter { it != "onedio.com" })
+        assertTrue(s.indexOf("onedio.com") < s.indexOf("donanimhaber.com"))
+        assertEquals("donanimhaber.com", Kaynak.sirala(l).first().alanAdi)   // genel sıralama DEĞİŞMEDİ
+    }
+
+    @Test fun listeSayfasindanYapimAdlari() {
+        val l = Kaynak.yapimAdlari("Son yılların listesi | 1. Dune: Part Two (2024) | Çöl gezegeni. | Mickey 17 (2025) | Good Luck, Have Fun, Don't Die (2026) | Mickey 17 (2025) | IMDb (8.1)")
+        assertEquals(listOf("Dune: Part Two (2024)", "Mickey 17 (2025)", "Good Luck, Have Fun, Don't Die (2026)"), l)
+    }
 }
