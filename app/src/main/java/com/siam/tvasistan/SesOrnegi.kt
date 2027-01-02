@@ -30,7 +30,8 @@ object SesOrnegi {
         "Pulcherrima" to "atak", "Zephyr" to "canlı",
     )
 
-    private const val YEDEK_MODEL = "models/gemini-2.5-flash-preview-tts"
+    /** Model listesi alınamazsa. gemini-2.5-flash-preview-tts 17.11.2026'da kapandı. */
+    private const val YEDEK_MODEL = "models/gemini-3.8-flash-tts"
     private val http = OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).callTimeout(40, TimeUnit.SECONDS).build()
     @Volatile private var model: String? = null
 

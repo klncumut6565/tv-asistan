@@ -61,7 +61,7 @@ class DavranisTesti {
     @Test fun cumlelerDogruAracaGider() {
         val anahtar = System.getenv("GEMINI_TEST_ANAHTARI").orEmpty()
         assumeTrue("GEMINI_TEST_ANAHTARI yok: davranış testi atlandı (normal CI'da beklenen durum)", anahtar.isNotBlank())
-        val model = System.getenv("GEMINI_TEST_MODELI").orEmpty().ifBlank { "gemini-2.5-flash" }
+        val model = System.getenv("GEMINI_TEST_MODELI").orEmpty().ifBlank { "gemini-3.5-flash-lite" }
 
         val talimat = Araclar.talimatMetni(
             sakaModu = false, abonelikler = listOf("Prime Video", "TOD"),

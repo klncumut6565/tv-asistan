@@ -113,7 +113,8 @@ class GorselGezgin(
             "${c.tur}${if (c.panelMi) "/panel?" else ""}:\"${c.satir.metin.take(40)}\"@x%${(c.satir.x0 + c.satir.x1) / 2 * 100 / gen.coerceAtLeast(1)}," +
                 "y%${(c.satir.y0 + c.satir.y1) / 2 * 100 / yuk.coerceAtLeast(1)},h%${(c.satir.y1 - c.satir.y0) * 1000 / yuk.coerceAtLeast(1) / 10.0}"
         // 07.12.2026 gerçek API denemesi: 3.6 Flash ve 3.5 Flash-Lite görsel + yapılandırılmış cevapla çalışıyor
-        private val MODELLER = listOf("gemini-3.6-flash", "gemini-2.5-flash", "gemini-3.5-flash-lite")
+        // 01.01.2027: gemini-2.5-flash çıkarıldı; 1 Aralık 2026'da kapandı, çağrıları zaten 3.5 Flash-Lite'a yönleniyor
+        internal val MODELLER = listOf("gemini-3.6-flash", "gemini-3.5-flash-lite")
         private const val GORSEL_GENISLIK = 1024
         private val JSON = "application/json; charset=utf-8".toMediaType()
         private val TUSLAR = setOf("yukari", "asagi", "sol", "sag", "tamam", "geri")

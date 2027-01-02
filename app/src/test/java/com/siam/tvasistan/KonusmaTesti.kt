@@ -127,7 +127,7 @@ class KonusmaTesti {
     @Test fun konusmalarBaglamiKorur() {
         val anahtar = System.getenv("GEMINI_TEST_ANAHTARI").orEmpty()
         assumeTrue("GEMINI_TEST_ANAHTARI yok: konuşma testi atlandı (normal CI'da beklenen durum)", anahtar.isNotBlank())
-        val model = System.getenv("GEMINI_TEST_MODELI").orEmpty().ifBlank { "gemini-2.5-flash" }
+        val model = System.getenv("GEMINI_TEST_MODELI").orEmpty().ifBlank { "gemini-3.5-flash-lite" }
         val secili = System.getenv("GEMINI_TEST_VAKALAR").orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
         val talimat = Araclar.talimatMetni(sakaModu = false, abonelikler = listOf("Prime Video", "TOD"),
             uygulamalar = "YouTube, Prime Video, TOD, Spotify, TARAYICI, Yandex Browser, Ayarlar", bellek = "", tarih = "16 Aralık 2026 Çarşamba, 20:00")

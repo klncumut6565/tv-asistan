@@ -56,4 +56,12 @@ class ModelSirasiTest {
         s.kota("b"); s.hata("c", SocketTimeoutException())
         assertFalse(s.yedekVar(s.sirala(liste), "a"))
     }
+
+    /** 01.01.2027: kapanan model listelerde kalmasın (aynı yedeğe iki kez gidiliyordu). */
+    @Test fun kapananModelListelerdeYok() {
+        for (l in listOf(MetinKomut.MODELLER, GorselGezgin.MODELLER)) {
+            org.junit.Assert.assertFalse("gemini-2.5-flash" in l)
+            org.junit.Assert.assertTrue("gemini-3.5-flash-lite" in l)
+        }
+    }
 }

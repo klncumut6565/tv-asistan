@@ -43,7 +43,8 @@ class MetinKomut(
         private const val ETIKET = "TvAsistan"
         // 07.12.2026 gerçek API denemesi: 3.6 Flash, 3.5 Flash-Lite, 2.5 Flash araç + görsel çalışıyor; 3.8 Flash 60 sn'de
         // cevap vermedi; 2.0 Flash 1 Haziran 2026'da kapatıldı.
-        private val MODELLER = listOf("gemini-3.6-flash", "gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite") // davranış testi: 3.6 14/14, 3.5-lite 13/14
+        // 01.01.2027: gemini-2.5-flash çıkarıldı; 1 Aralık 2026'da kapandı, çağrıları zaten 3.5 Flash-Lite'a yönleniyor
+        internal val MODELLER = listOf("gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite") // davranış testi: 3.6 14/14, 3.5-lite 13/14
         private const val GECMIS_TUR = 5
         /**
          * Geçmiş ömrü (22.12.2026): saatler önceki yazılı komut "tekrar dene" gibi kısa takip komutlarında bağlam sayılıp

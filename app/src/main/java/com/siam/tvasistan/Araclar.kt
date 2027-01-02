@@ -2232,11 +2232,13 @@ HATIRLATMA: Her cevabın yalnızca Türkçe olacak.
         val paket = s.aktifPaket
         val r = gorselGezgin.yurut("$uygAdi uygulamasındasın. HEDEF: $h", 20, numarali = !resimli, notlu = true)
         if (gorselGezgin.iptalEdildi) return hata(GorselGezgin.IPTAL_MESAJI)
-        yoluNotEt(paket, h, r)
         Log.i("TvAsistan", "TANI genel görev: sonuç=${r.basarili} adım=${r.adimlar.size} — ${r.mesaj.take(120)}")
         // Korumalı video (Prime, TOD…) oynarken ekran siyah gelir: görev bitti, geri/yeniden açma kilitlenir (primeSecVeOynat ile aynı)
         val siyah = ekranGoruntusu.bitmap(320)?.let { b -> EkranGoruntusu.siyahMi(b).also { b.recycle() } } == true
-        if (siyah && !r.mesaj.startsWith("Güvenlik")) korumaliOynatmaMesaji()?.let { return tamam("DOĞRULANDI: hedef gerçekleşti, video oynuyor. $it") }
+        val oynuyor = if (siyah && !r.mesaj.startsWith("Güvenlik")) korumaliOynatmaMesaji() else null
+        // Not, siyah ekran denetiminden SONRA: oynayan korumalı video "ekran değişmedi" sayılıp doğru yol uyarı olarak yazılmasın
+        if (UygulamaNotlari.notYazilirMi(r.basarili, oynuyor != null)) yoluNotEt(paket, h, r)
+        oynuyor?.let { return tamam("DOĞRULANDI: hedef gerçekleşti, video oynuyor. $it") }
         if (r.dogrulanamadi) return dogrulanamadi(h, r)
         val ozet = r.adimlar.takeLast(6).joinToString(" ; ")
         return if (r.basarili) tamam("Hedef gerçekleşti (ekranda doğrulandı): ${r.mesaj}. Adımlar: $ozet")
