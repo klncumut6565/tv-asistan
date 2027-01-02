@@ -24,6 +24,8 @@ class GoogleGezgini(private val s: AccessibilityService) {
         val site: String?,
         val baglanti: AccessibilityNodeInfo,
         val ust: Int,
+        /** Mavi başlık yazısının düğümü (biliniyorsa): dokunma bütün kutunun ortasına değil buna yapılır. */
+        val baslikDugumu: AccessibilityNodeInfo? = null,
     )
 
     @Volatile var sonuclar: List<Sonuc> = emptyList()
@@ -178,7 +180,7 @@ class GoogleGezgini(private val s: AccessibilityService) {
         for (k in kokler()) gez(k, 0)
 
         val sonuc = LinkedHashMap<String, Sonuc>()
-        fun ekle(baslik: String, baglanti: AccessibilityNodeInfo) {
+        fun ekle(baslik: String, baglanti: AccessibilityNodeInfo, dugum: AccessibilityNodeInfo? = null) {
             val nb = Uygulamalar.normal(baslik)
             if (nb.isEmpty() || nb in BOLUMLER || sonuc.containsKey(nb) || SITE.matches(baslik)) return
             val (site, reklam) = cevre(baglanti)
@@ -186,11 +188,11 @@ class GoogleGezgini(private val s: AccessibilityService) {
             val url = gercekAdres(hedefUrl(baglanti)) ?: citedenAdres(site)
             // Google'ın kendi sayfaları (Görseller, Haritalar, sonraki sayfa) sonuç değildir
             if (url == null && site == null) return
-            sonuc[nb] = Sonuc(baslik.take(120), url, site?.substringBefore('›')?.trim(), baglanti, ust(baglanti))
+            sonuc[nb] = Sonuc(baslik.take(120), url, site?.substringBefore('›')?.trim(), baglanti, ust(baglanti), dugum)
         }
 
         // 1) Başlık (h3) + onu saran bağlantı: Google'ın standart sonuç yapısı
-        for ((m, n) in adaylar) tiklanabilirAta(n)?.let { ekle(m, it) }
+        for ((m, n) in adaylar) tiklanabilirAta(n)?.let { ekle(m, it, n) }
         // 2) Başlıklar okunamıyorsa: içinde site adresi + başlık yazısı olan bağlantılar
         if (sonuc.size < 2) {
             for (b in baglantilar) {

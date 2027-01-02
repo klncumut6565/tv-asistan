@@ -1,0 +1,19 @@
+name: Dal derleme kontrolü
+on: { push: { branches: [tarayici-sonuc-acma] } }
+jobs:
+  kontrol:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Derleme + birim testleri
+        shell: bash
+        run: |
+          chmod +x gradlew
+          set +e
+          ./gradlew assembleDebug testDebugUnitTest --stacktrace 2>&1 | tee derleme.log
+          durum=${PIPESTATUS[0]}
+          grep -E "^e: |FAILED|tests completed" derleme.log | head -30 | while IFS= read -r satir; do echo "::error::${satir}"; done
+          exit $durum
